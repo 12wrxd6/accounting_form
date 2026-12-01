@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock Card - Appendix 58</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Stock Card</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addStockRow()"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeStockRow()"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Appendix 58</div>
+
+    <h1 class="title">STOCK CARD</h1>
+
+    <!-- ITEM INFORMATION -->
+    <table class="f">
+        <colgroup>
+            <col style="width:65%">
+            <col style="width:35%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Entity Name:</b>
+                    <input class="ln" data-shared="entity">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>Fund Cluster:</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+            </td>
+        </tr>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Item:</span>
+                    <input class="ln">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Stock No.:</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Description:</span>
+                    <input class="ln">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Re-order Point:</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+
+        <tr>
+            <td colspan="2">
+                <label class="fld">
+                    <span>Unit of Measurement:</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- STOCK CARD TRANSACTIONS -->
+    <table class="f dt" id="stockTable">
+
+        <colgroup>
+            <col style="width:10%">
+            <col style="width:13%">
+            <col style="width:11%">
+            <col style="width:11%">
+            <col style="width:22%">
+            <col style="width:14%">
+            <col style="width:19%">
+        </colgroup>
+
+        <thead>
+            <tr>
+                <th rowspan="2">Date</th>
+                <th rowspan="2">Reference</th>
+                <th colspan="1">Receipt</th>
+                <th colspan="2">Issue</th>
+                <th colspan="1">Balance</th>
+                <th rowspan="2">No. of Days to<br>Consume</th>
+            </tr>
+
+            <tr>
+                <th>Qty.</th>
+                <th>Qty.</th>
+                <th>Office</th>
+                <th>Qty.</th>
+            </tr>
+        </thead>
+
+        <tbody id="stockRows"></tbody>
+
+    </table>
+
+    <p style="font-size:10px; margin-top:8px">
+        Note: Balance Quantity is calculated by adding receipts
+        and deducting issues in chronological order.
+    </p>
+
+</div>
+
+<script>
+const stockRows = document.getElementById("stockRows");
+
+function createStockRow() {
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+        <td><input type="date"></td>
+        <td><input></td>
+        <td>
+            <input type="number" min="0" step="any"
+                   class="receipt r">
+        </td>
+        <td>
+            <input type="number" min="0" step="any"
+                   class="issue r">
+        </td>
+        <td><input></td>
+        <td>
+            <input class="balance r" readonly tabindex="-1">
+        </td>
+        <td>
+            <input type="number" min="0" step="any" class="r">
+        </td>
+    `;
+
+    return tr;
+}
+
+// Initial 30 rows, matching the supplied template.
+for (let i = 0; i < 30; i++) {
+    stockRows.appendChild(createStockRow());
+}
+
+function addStockRow() {
+    stockRows.appendChild(createStockRow());
+    calculateStock();
+}
+
+function removeStockRow() {
+    if (stockRows.rows.length > 1) {
+        stockRows.deleteRow(-1);
+        calculateStock();
+    }
+}
+
+function calculateStock() {
+    let balance = 0;
+
+    stockRows.querySelectorAll("tr").forEach(row => {
+        const receipt =
+            Number(row.querySelector(".receipt").value) || 0;
+
+        const issue =
+            Number(row.querySelector(".issue").value) || 0;
+
+        balance += receipt - issue;
+
+        row.querySelector(".balance").value =
+            receipt || issue ? balance.toFixed(2) : "";
+    });
+}
+
+stockRows.addEventListener("input", calculateStock);
+
+calculateStock();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+
+</body>
+</html>

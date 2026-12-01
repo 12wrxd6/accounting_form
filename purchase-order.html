@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Purchase Order - Appendix 61</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Purchase Order</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addRow('items')"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button class="alt" onclick="removeRow('items')"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button class="dng" onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button class="pri" onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Appendix 61</div>
+
+    <h1 class="title">PURCHASE ORDER</h1>
+
+    <!-- ENTITY NAME -->
+    <div class="c">
+        <input class="c"
+               data-shared="entity"
+               style="font-weight:bold;font-size:13px;width:60%">
+        <div class="cap">Entity Name</div>
+    </div>
+
+    <br>
+
+    <!-- SUPPLIER AND PO DETAILS -->
+    <table class="f">
+        <colgroup>
+            <col style="width:60%">
+            <col style="width:40%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Supplier :</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Address :</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>TIN :</span>
+                    <input class="ln">
+                </label>
+            </td>
+
+            <td>
+                <label class="fld">
+                    <span>P.O. No. :</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Date :</span>
+                    <input class="ln" type="date">
+                </label>
+
+                <label class="fld">
+                    <span>Mode of Procurement :</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- OPENING STATEMENT -->
+    <table class="f">
+        <tr>
+            <td>
+                Gentlemen:<br>
+                &emsp;Please furnish this Office the following articles
+                subject to the terms and conditions contained herein:
+            </td>
+        </tr>
+    </table>
+
+    <!-- DELIVERY DETAILS -->
+    <table class="f">
+        <colgroup>
+            <col style="width:50%">
+            <col style="width:50%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Place of Delivery :</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Date of Delivery :</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+
+            <td>
+                <label class="fld">
+                    <span>Delivery Term :</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Payment Term :</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ITEMS TABLE -->
+    <table class="f dt"
+           id="items"
+           data-calc="items"
+           data-rows="12">
+
+        <colgroup>
+            <col style="width:13%">
+            <col style="width:9%">
+            <col style="width:36%">
+            <col style="width:12%">
+            <col style="width:15%">
+            <col style="width:15%">
+        </colgroup>
+
+        <thead>
+            <tr>
+                <th>Stock/<br>Property No.</th>
+                <th>Unit</th>
+                <th>Description</th>
+                <th>Quantity</th>
+                <th>Unit Cost</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            <tr>
+                <td><input></td>
+                <td><input></td>
+                <td><input></td>
+                <td>
+                    <input class="qty r"
+                           type="number" min="0" step="any">
+                </td>
+                <td>
+                    <input class="money r cost"
+                           type="number" min="0" step="0.01">
+                </td>
+                <td>
+                    <input class="money r amt"
+                           readonly tabindex="-1">
+                </td>
+            </tr>
+        </tbody>
+
+        <tfoot>
+            <tr>
+                <td colspan="5" class="r">
+                    <b>TOTAL</b>
+                </td>
+                <td>
+                    <input class="money r grand" readonly>
+                </td>
+            </tr>
+
+            <tr>
+                <td colspan="6">
+                    <b>Total Amount in Words:</b>
+                    <textarea class="words"
+                              rows="2" readonly></textarea>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <!-- PENALTY CLAUSE -->
+    <table class="f">
+        <tr>
+            <td style="padding:6px 14px">
+                &emsp;In case of failure to make the full delivery
+                within the time specified above, a penalty of
+                one-tenth (1/10) of one percent for every day of
+                delay shall be imposed on the undelivered item/s.
+            </td>
+        </tr>
+    </table>
+
+    <!-- SIGNATURES -->
+    <table class="f">
+        <colgroup>
+            <col style="width:50%">
+            <col style="width:50%">
+        </colgroup>
+
+        <tr>
+            <td>
+                Conforme:
+
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">
+                        Signature over Printed Name of Supplier
+                    </div>
+                </div>
+
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Date</div>
+                </div>
+            </td>
+
+            <td>
+                Very truly yours,
+
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">
+                        Signature over Printed Name of Authorized Official
+                    </div>
+                </div>
+
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Designation</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ACCOUNTING CERTIFICATION -->
+    <table class="f">
+        <colgroup>
+            <col style="width:50%">
+            <col style="width:50%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Fund Cluster :</b>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <b>Funds Available :</b>
+                    <input class="ln">
+                </label>
+
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">
+                        Signature over Printed Name of Chief Accountant/
+                        Head of Accounting Division/Unit
+                    </div>
+                </div>
+            </td>
+
+            <td>
+                <label class="fld">
+                    <b>ORS/BURS No. :</b>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <b>Date of the ORS/BURS :</b>
+                    <input class="ln" type="date">
+                </label>
+
+                <label class="fld">
+                    <b>Amount :</b>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+
+</body>
+</html>

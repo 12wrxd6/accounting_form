@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Liquidation Report - Appendix 44</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Liquidation Report</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addLiquidationRow()"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeLiquidationRow()"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Appendix 44</div>
+
+    <table class="f">
+        <colgroup>
+            <col style="width:65%">
+            <col style="width:35%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <h1 class="title">LIQUIDATION REPORT</h1>
+                <label class="fld">
+                    <b>Period Covered</b>
+                    <input class="ln">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Serial No.:</span>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+        </tr>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Entity Name :</b>
+                    <input class="ln" data-shared="entity">
+                </label>
+                <label class="fld">
+                    <b>Fund Cluster :</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>Responsibility Center Code:</b>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- PARTICULARS AND AMOUNT -->
+    <table class="f dt" id="liquidationTable" data-calc="liq">
+        <colgroup>
+            <col style="width:65%">
+            <col style="width:35%">
+        </colgroup>
+
+        <thead>
+            <tr>
+                <th>PARTICULARS</th>
+                <th>AMOUNT</th>
+            </tr>
+        </thead>
+
+        <tbody id="liquidationRows"></tbody>
+
+        <tfoot>
+            <tr>
+                <td><b>TOTAL AMOUNT SPENT</b></td>
+                <td>
+                    <input id="totalSpent"
+                           class="money r" readonly>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    AMOUNT OF CASH ADVANCE PER DV NO.
+                    <input class="ln short">
+                    DTD.
+                    <input class="ln short">
+                </td>
+                <td>
+                    <input id="cashAdvance"
+                           class="money r" type="number"
+                           min="0" step="0.01">
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    AMOUNT REFUNDED PER OR NO.
+                    <input class="ln short">
+                    DTD.
+                    <input class="ln short">
+                </td>
+                <td>
+                    <input id="amountRefunded"
+                           class="money r" readonly>
+                </td>
+            </tr>
+            <tr>
+                <td><b>AMOUNT TO BE REIMBURSED</b></td>
+                <td>
+                    <input id="reimbursed"
+                           class="money r" readonly>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <!-- CERTIFICATIONS -->
+    <table class="f">
+        <colgroup>
+            <col style="width:33.33%">
+            <col style="width:33.33%">
+            <col style="width:33.34%">
+        </colgroup>
+
+        <tr>
+            <td style="vertical-align:top">
+                <b>[ A ] Certified:</b>
+                Correctness of the above data
+            </td>
+            <td style="vertical-align:top">
+                <b>[ B ] Certified:</b>
+                Purpose of travel / cash advance duly accomplished
+            </td>
+            <td style="vertical-align:top">
+                <b>[ C ] Certified:</b>
+                Supporting documents complete and proper
+            </td>
+        </tr>
+
+        <tr>
+            <td style="height:22mm;vertical-align:bottom">
+                <input class="ln c">
+                <div class="cap">Signature over Printed Name</div>
+                <div class="c">Claimant</div>
+            </td>
+            <td style="vertical-align:bottom">
+                <input class="ln c">
+                <div class="cap">Signature over Printed Name</div>
+                <div class="c">Immediate Supervisor</div>
+            </td>
+            <td style="vertical-align:bottom">
+                <input class="ln c">
+                <div class="cap">Signature over Printed Name</div>
+                <div class="c">Head, Accounting Division Unit</div>
+            </td>
+        </tr>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>JEV No.:</span>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+<script>
+const liquidationRows =
+    document.getElementById("liquidationRows");
+
+function createLiquidationRow() {
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+        <td><input></td>
+        <td>
+            <input type="number" min="0" step="0.01"
+                   class="liquidationAmount amt money r">
+        </td>
+    `;
+
+    return tr;
+}
+
+// Original template has approximately 23 detail rows.
+for (let i = 0; i < 23; i++) {
+    liquidationRows.appendChild(createLiquidationRow());
+}
+
+function addLiquidationRow() {
+    liquidationRows.appendChild(createLiquidationRow());
+    calculateLiquidation();
+}
+
+function removeLiquidationRow() {
+    if (liquidationRows.rows.length > 1) {
+        liquidationRows.deleteRow(-1);
+        calculateLiquidation();
+    }
+}
+
+function calculateLiquidation() {
+    let total = 0;
+
+    liquidationRows.querySelectorAll(
+        ".liquidationAmount"
+    ).forEach(input => {
+        total += Math.max(0, Number(input.value) || 0);
+    });
+
+    const hasSpent = Array.from(
+        liquidationRows.querySelectorAll(".liquidationAmount")
+    ).some(input => input.value.trim() !== "");
+    document.getElementById("totalSpent").value =
+        hasSpent ? total.toFixed(2) : "";
+}
+
+liquidationRows.addEventListener(
+    "input", calculateLiquidation
+);
+
+calculateLiquidation();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+
+</body>
+</html>

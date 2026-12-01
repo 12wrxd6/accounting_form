@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Disbursement Voucher</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Disbursement Voucher</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addRow('particulars')"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeRow('particulars')"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Accounting Form</div>
+    <h1 class="title">DISBURSEMENT VOUCHER</h1>
+
+    <table class="f">
+        <colgroup>
+            <col style="width:65%">
+            <col style="width:35%">
+        </colgroup>
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Entity Name:</b>
+                    <input class="ln" data-shared="entity">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>Fund Cluster:</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Payee:</b>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <b>Address:</b>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <b>TIN/Employee No.:</b>
+                    <input class="ln">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>DV No.:</b>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <b>Date:</b>
+                    <input type="date" class="ln">
+                </label>
+                <label class="fld">
+                    <b>Mode of Payment:</b>
+                </label>
+                <label><input type="checkbox"> MDS Check</label>
+                <label><input type="checkbox"> Commercial Check</label>
+                <label><input type="checkbox"> ADA</label>
+                <label><input type="checkbox"> Others</label>
+            </td>
+        </tr>
+    </table>
+
+    <table class="f" data-calc="sum">
+        <tr>
+            <th>PARTICULARS</th>
+            <th style="width:25%">AMOUNT</th>
+        </tr>
+        <tbody id="particulars" data-rows="8">
+            <tr>
+                <td><input></td>
+                <td><input class="amt money r" type="number"
+                           min="0" step="0.01"></td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td class="r"><b>TOTAL</b></td>
+                <td><input class="grand money r" readonly></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <table class="f">
+        <tr>
+            <td>
+                <b>Amount in Words:</b>
+                <textarea class="words" rows="2" readonly></textarea>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <b>Explanation / Purpose:</b>
+                <textarea rows="3"></textarea>
+            </td>
+        </tr>
+    </table>
+
+    <table class="f">
+        <tr>
+            <th colspan="2">CERTIFICATION</th>
+        </tr>
+        <tr>
+            <td style="width:50%">
+                <b>Certified:</b><br>
+                Expenses/Cash Advance necessary, lawful and
+                incurred under my direct supervision.
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Signature over Printed Name</div>
+                    <input class="ln c">
+                    <div class="cap">Position / Designation</div>
+                    <input class="ln c">
+                    <div class="cap">Date</div>
+                </div>
+            </td>
+            <td>
+                <b>Certified:</b><br>
+                Supporting documents complete and proper,
+                and amount is correct.
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Signature over Printed Name</div>
+                    <input class="ln c">
+                    <div class="cap">Position / Designation</div>
+                    <input class="ln c">
+                    <div class="cap">Date</div>
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <th colspan="2">APPROVAL</th>
+        </tr>
+        <tr>
+            <td colspan="2">
+                <b>Approved for payment:</b>
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Authorized Official</div>
+                    <input class="ln c">
+                    <div class="cap">Position / Designation</div>
+                    <input class="ln c">
+                    <div class="cap">Date</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="f">
+        <tr>
+            <th colspan="2">ACCOUNTING ENTRY</th>
+        </tr>
+        <tr>
+            <th>Account Title</th>
+            <th>Amount</th>
+        </tr>
+        <tbody id="accounts" data-rows="3">
+            <tr>
+                <td><input></td>
+                <td><input class="money r" type="number" min="0"></td>
+            </tr>
+        </tbody>
+        <tr>
+            <td><b>ORS/BURS No.:</b> <input class="ln"></td>
+            <td><b>JEV No.:</b> <input class="ln"></td>
+        </tr>
+    </table>
+
+    <table class="f">
+        <tr>
+            <th colspan="2">RECEIPT OF PAYMENT</th>
+        </tr>
+        <tr>
+            <td colspan="2">
+                Received from ________________________________
+                the amount of ________________________________
+                as full payment for the above purpose.
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Signature of Payee / Representative</div>
+                </div>
+            </td>
+            <td>
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Date Received</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+</body>
+</html>

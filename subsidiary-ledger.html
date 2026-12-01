@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Subsidiary Ledger - Appendix 6</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Subsidiary Ledger</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addLedgerRow()"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeLedgerRow()"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Appendix 6</div>
+
+    <h1 class="title">SUBSIDIARY LEDGER</h1>
+
+    <!-- ENTITY INFORMATION -->
+    <table class="f">
+        <colgroup>
+            <col style="width:60%">
+            <col style="width:40%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Entity Name :</b>
+                    <input class="ln" data-shared="entity">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>Fund Cluster :</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ACCOUNT INFORMATION -->
+    <table class="f">
+        <colgroup>
+            <col style="width:72%">
+            <col style="width:28%">
+        </colgroup>
+
+        <tr>
+            <td>
+                <label class="fld">
+                    <span>Account of:</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Office/Address:</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Contact Person:</span>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <span>Contact Number/Email Address:</span>
+                    <input class="ln">
+                </label>
+            </td>
+
+            <td>
+                <div class="c"><b>Account Code</b></div>
+
+                <label class="fld">
+                    <b>GL</b>
+                    <input class="ln">
+                </label>
+
+                <label class="fld">
+                    <b>SL</b>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- LEDGER TRANSACTIONS -->
+    <table class="f dt" id="subsidiaryTable">
+
+        <colgroup>
+            <col style="width:14%">
+            <col style="width:32%">
+            <col style="width:14%">
+            <col style="width:13.33%">
+            <col style="width:13.33%">
+            <col style="width:13.34%">
+        </colgroup>
+
+        <thead>
+            <tr>
+                <th rowspan="2">Date</th>
+                <th rowspan="2">Particulars</th>
+                <th rowspan="2">Ref.</th>
+                <th colspan="3">Amount</th>
+            </tr>
+            <tr>
+                <th>Debit</th>
+                <th>Credit</th>
+                <th>Balance</th>
+            </tr>
+        </thead>
+
+        <tbody id="subsidiaryRows"></tbody>
+
+        <tfoot>
+            <tr>
+                <td colspan="3" class="r">
+                    <b>Totals</b>
+                </td>
+                <td>
+                    <input id="subTotalDebit"
+                           class="money r" readonly>
+                </td>
+                <td>
+                    <input id="subTotalCredit"
+                           class="money r" readonly>
+                </td>
+                <td>
+                    <input id="subFinalBalance"
+                           class="money r" readonly>
+                </td>
+            </tr>
+        </tfoot>
+
+    </table>
+
+</div>
+
+<script>
+const subsidiaryRows =
+    document.getElementById("subsidiaryRows");
+
+function createSubsidiaryRow() {
+
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+        <td><input type="date"></td>
+        <td><input></td>
+        <td><input></td>
+
+        <td>
+            <input type="number" min="0" step="0.01"
+                   class="subDebit money r">
+        </td>
+
+        <td>
+            <input type="number" min="0" step="0.01"
+                   class="subCredit money r">
+        </td>
+
+        <td>
+            <input class="subBalance money r"
+                   readonly tabindex="-1">
+        </td>
+    `;
+
+    return tr;
+}
+
+// Original template has 42 transaction rows.
+for (let i = 0; i < 42; i++) {
+    subsidiaryRows.appendChild(createSubsidiaryRow());
+}
+
+function addLedgerRow() {
+    subsidiaryRows.appendChild(createSubsidiaryRow());
+    calculateSubsidiary();
+}
+
+function removeLedgerRow() {
+    if (subsidiaryRows.rows.length > 1) {
+        subsidiaryRows.deleteRow(-1);
+        calculateSubsidiary();
+    }
+}
+
+function calculateSubsidiary() {
+
+    let totalDebit = 0;
+    let totalCredit = 0;
+    let balance = 0;
+    let hasEntry = false;
+
+    subsidiaryRows.querySelectorAll("tr").forEach(row => {
+
+        const debit =
+            Math.max(0, Number(
+                row.querySelector(".subDebit").value
+            ) || 0);
+
+        const credit =
+            Math.max(0, Number(
+                row.querySelector(".subCredit").value
+            ) || 0);
+
+        totalDebit += debit;
+        totalCredit += credit;
+        hasEntry = hasEntry || debit !== 0 || credit !== 0;
+
+        balance += debit - credit;
+
+        row.querySelector(".subBalance").value =
+            debit || credit ? balance.toFixed(2) : "";
+    });
+
+    document.getElementById("subTotalDebit").value =
+        hasEntry ? totalDebit.toFixed(2) : "";
+
+    document.getElementById("subTotalCredit").value =
+        hasEntry ? totalCredit.toFixed(2) : "";
+
+    document.getElementById("subFinalBalance").value =
+        hasEntry ? balance.toFixed(2) : "";
+}
+
+subsidiaryRows.addEventListener(
+    "input", calculateSubsidiary
+);
+
+calculateSubsidiary();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+
+</body>
+</html>

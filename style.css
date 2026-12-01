@@ -1,0 +1,130 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; font-family: "Times New Roman", Times, serif; font-size: 12px; color: #000; }
+
+/* ===== TOOLBAR (hidden when printing) ===== */
+.toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 10px; background: #f1f1f1; border-bottom: 1px solid #999; font-family: Arial, sans-serif; font-size: 13px; }
+.toolbar .sp { flex: 1; }
+.toolbar a, .toolbar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: #fff; color: #000; border: 1px solid #777; border-radius: 3px; padding: 5px 10px; font: inherit; cursor: pointer; text-decoration: none; }
+.toolbar .icon { width: 20px; height: 20px; flex-basis: 20px; }
+.toolbar a:hover, .toolbar button:hover { background: #e4e4e4; }
+.toolbar button.alt { background: #f5f5f5; color: #333; }
+.toolbar button.dng { background: #b42318; color: #fff; border-color: #8f1c13; }
+.toolbar button.pri { background: #0b4a1f; color: #fff; border-color: #083916; }
+.toolbar button.alt:hover { background: #e8e8e8; }
+.toolbar button.dng:hover { background: #8f1c13; }
+.toolbar button.pri:hover { background: #136b2d; }
+#status { font-size: 12px; color: #555; }
+.saved-records { max-width: 297mm; margin: 14px auto; padding: 10px; border: 1px solid #999; font-family: Arial, sans-serif; }
+.saved-records h2 { margin: 0 0 8px; font-size: 16px; }
+.saved-records table { width: 100%; border-collapse: collapse; }
+.saved-records th, .saved-records td { border: 1px solid #bbb; padding: 6px; text-align: left; }
+.saved-records button { padding: 5px 12px; cursor: pointer; }
+
+/* ===== PAPER / SHEET ===== */
+.sheet { width: 210mm; max-width: 100%; margin: 10px auto; background: #fff; padding: 10mm; }
+.sheet.land { width: 297mm; }
+.appendix { text-align: right; font-style: italic; font-size: 14px; }
+h1.title { text-align: center; font-size: 16px; margin: 6px 0 8px; font-weight: bold; }
+
+/* ===== FIELDS AND INPUTS ===== */
+.row { display: flex; gap: 18px; margin: 4px 0; }
+.fld { display: flex; align-items: flex-end; gap: 4px; flex: 1; margin: 1px 0; }
+.fld b, .fld span { white-space: nowrap; }
+.fld.w35 { flex: 0 0 36%; }
+input, textarea { width: 100%; border: 0; background: transparent; font: inherit; color: #000; padding: 2px 3px; outline: 0; border-radius: 0; }
+textarea { resize: none; display: block; }
+input:focus, textarea:focus { background: #fffbd0; }
+input.ln { border-bottom: 1px solid #000; padding: 1px 3px; }
+input[readonly], textarea[readonly] { cursor: default; }
+input[type=checkbox] { width: auto; margin: 0 4px 0 0; vertical-align: middle; }
+.chk { margin-right: 14px; white-space: nowrap; }
+
+/* ===== TABLES: thick outer border, thin inner lines ===== */
+table.f { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2px solid #000; }
+table.f + table.f, table.f + .box { margin-top: -2px; }
+.f td, .f th { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; word-wrap: break-word; }
+.f th { font-weight: bold; text-align: center; padding: 4px 2px; background: none; }
+.f th.l { text-align: left; }
+table.dt tbody td { padding: 0; }
+table.dt tbody td input { height: 22px; }
+table.dt tfoot td { padding: 1px 3px; }
+.r { text-align: right; }
+.c { text-align: center; }
+.cap { font-size: 11px; text-align: center; }
+.sg { margin-top: 9mm; text-align: center; }
+.sg input { width: 70%; }
+.box { border: 2px solid #000; padding: 3px 5px; }
+.msg { font-family: Arial, sans-serif; font-size: 11px; margin-left: 8px; }
+.msg.ok { color: #060; }
+.msg.bad { color: #b00; }
+tr { page-break-inside: avoid; }
+
+/* ===== PRINT SETTINGS ===== */
+@page { size: A4; margin: 10mm; }
+@media print {
+  .toolbar, .no-print { display: none !important; }
+  .sheet { margin: 0; padding: 0; width: auto; }
+  input:focus, textarea:focus { background: none; }
+  ::placeholder { color: transparent; }
+  input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+}
+
+/* ===== SCHOOL HEADER (inside each form sheet) ===== */
+.school-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 8px 10px 10px;
+    border-bottom: 2px solid #000;
+    margin-bottom: 6px;
+}
+.school-header img {
+    height: 68px;
+    width: 68px;
+    object-fit: contain;
+    flex-shrink: 0;
+    background: #fff;
+}
+.school-header .sch-text {
+    text-align: center;
+    line-height: 1.35;
+}
+.school-header .sch-republic {
+    font-size: 11px;
+    font-style: italic;
+    letter-spacing: .2px;
+}
+.school-header .sch-name {
+    font-size: 15px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    color: #000;
+}
+.school-header .sch-address {
+    font-size: 11px;
+    color: #222;
+}
+.school-header .sch-system {
+    font-size: 11px;
+    font-style: italic;
+    color: #444;
+    margin-top: 2px;
+}
+
+/* ===== MENU PAGE (index.html) ===== */
+.menu { max-width: 700px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif; }
+.menu h1 { font-size: 22px; margin: 0 0 4px; }
+.menu p.sub { margin: 0 0 14px; color: #444; }
+.settings { border: 1px solid #000; padding: 10px; display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.settings label { flex: 1; min-width: 220px; font-size: 13px; }
+.settings input { border: 1px solid #777; padding: 6px; margin-top: 3px; background: #fff; }
+.grid { display: block; }
+.card { display: block; padding: 8px 4px; border-bottom: 1px solid #ccc; text-decoration: none; color: #000; }
+.card:hover { background: #f1f1f1; }
+.card small { display: inline; color: #555; margin-right: 8px; }
+.card b { font-size: 15px; font-weight: normal; text-decoration: underline; color: #0645ad; }
+.card span { display: none; }
+.menu footer { margin-top: 18px; font-size: 12px; color: #444; }
+.menu button { background: #fff; color: #000; border: 1px solid #777; border-radius: 3px; padding: 5px 10px; cursor: pointer; margin-top: 8px; }

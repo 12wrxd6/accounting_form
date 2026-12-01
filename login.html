@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login - Accounting Forms</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; font-family: Arial, sans-serif; background: #0b4a1f url('adssu-campus-banner.png') center / cover; }
+form { width: 100%; max-width: 360px; background: #fff; border-radius: 14px; border-top: 5px solid #d9a016; padding: 26px; box-shadow: 0 8px 30px rgba(0,0,0,.35); text-align: center; }
+img { width: 90px; height: 90px; object-fit: contain; }
+h1 { font-size: 16px; color: #0b4a1f; margin: 8px 0 2px; text-transform: uppercase; }
+p { margin: 0 0 14px; font-size: 13px; color: #555; }
+label { display: block; text-align: left; font-size: 13px; margin-bottom: 10px; }
+input { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #999; border-radius: 6px; font: inherit; }
+button { width: 100%; padding: 11px; border: 0; border-radius: 6px; background: #0b4a1f; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
+button:disabled { opacity: .6; }
+#msg { color: #b00; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<form id="loginForm">
+    <img src="logo.png" alt="ADSSU Logo" onerror="this.style.display='none'">
+    <h1>Agusan del Sur State University</h1>
+    <p>Accounting Forms</p>
+    <label>Email<input type="email" id="email" required autocomplete="username"></label>
+    <label>Password<input type="password" id="password" required autocomplete="current-password"></label>
+    <button type="submit" id="loginBtn">Login</button>
+    <p id="msg" role="status"></p>
+</form>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script>
+const el = (id) => document.getElementById(id);
+const enter = () => location.replace('index.html' + location.hash);
+const offline = 'Unable to connect. Check your internet connection, then refresh the page.';
+
+if (typeof db === 'undefined') {
+    el('msg').textContent = offline;
+    el('loginBtn').disabled = true;
+} else {
+    db.auth.getSession().then(({ data }) => { if (data.session) enter(); });
+}
+
+el('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    el('loginBtn').disabled = true;
+    el('msg').textContent = 'Logging in...';
+    try {
+        const { error } = await db.auth.signInWithPassword({ email: el('email').value.trim(), password: el('password').value });
+        if (!error) return enter();
+        el('msg').textContent = 'Login failed: ' + error.message;
+    } catch (err) {
+        el('msg').textContent = offline;
+    }
+    el('loginBtn').disabled = false;
+});
+</script>
+</body>
+</html>

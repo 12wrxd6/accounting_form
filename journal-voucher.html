@@ -1,0 +1,239 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Journal Entry Voucher - Appendix 36</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <a href="../index.html"><span class="icon" data-lucide="ArrowLeft"></span> Menu</a>
+    <b>Journal Entry Voucher</b>
+    <span class="sp"></span>
+    <span id="status">Auto-saved in this browser</span>
+    <button onclick="addEntry()"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeEntry()"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
+    <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
+</div>
+
+<div class="sheet">
+
+    <!-- SCHOOL HEADER -->
+    <div class="school-header">
+        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
+        <div class="sch-text">
+            <div class="sch-republic">Republic of the Philippines</div>
+            <div class="sch-name">Agusan del Sur State University</div>
+            <div class="sch-address">Bunawan, Agusan del Sur</div>
+            <div class="sch-system">Accounting Forms Management System</div>
+        </div>
+    </div>
+
+    <div class="appendix">Appendix 36</div>
+
+    <h1 class="title">JOURNAL ENTRY VOUCHER</h1>
+
+    <!-- HEADER -->
+    <table class="f">
+        <colgroup>
+            <col style="width:80%">
+            <col style="width:20%">
+        </colgroup>
+        <tr>
+            <td>
+                <label class="fld">
+                    <b>Entity Name :</b>
+                    <input class="ln" data-shared="entity">
+                </label>
+                <label class="fld">
+                    <b>Fund Cluster :</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>JEV No.:</b>
+                    <input class="ln">
+                </label>
+                <label class="fld">
+                    <b>Date:</b>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- ACCOUNTING ENTRIES -->
+    <table class="f dt" id="journalTable" data-calc="jev">
+
+        <colgroup>
+            <col style="width:17%">
+            <col style="width:30%">
+            <col style="width:14%">
+            <col style="width:4%">
+            <col style="width:17.5%">
+            <col style="width:17.5%">
+        </colgroup>
+
+        <thead>
+            <tr>
+                <th rowspan="2">Responsibility<br>Center</th>
+                <th colspan="5">ACCOUNTING ENTRIES</th>
+            </tr>
+            <tr>
+                <th>Accounts and Explanation</th>
+                <th>UACS Object<br>Code</th>
+                <th></th>
+                <th colspan="2">Amount</th>
+            </tr>
+            <tr>
+                <th></th>
+                <th></th>
+                <th></th>
+                <th>P</th>
+                <th>Debit</th>
+                <th>Credit</th>
+            </tr>
+        </thead>
+
+        <tbody id="journalRows"></tbody>
+
+        <tfoot>
+            <tr>
+                <td colspan="3" class="r">
+                    <b>TOTAL</b>
+                </td>
+                <td></td>
+                <td>
+                    <input id="totalDebit"
+                           class="td money r" readonly>
+                </td>
+                <td>
+                    <input id="totalCredit"
+                           class="tc money r" readonly>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="6"><span id="journalBalance" class="msg no-print" role="status"></span></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <!-- SIGNATURES -->
+    <table class="f">
+        <colgroup>
+            <col style="width:50%">
+            <col style="width:50%">
+        </colgroup>
+
+        <tr>
+            <td style="height:22mm;vertical-align:top">
+                Prepared by:
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">Accounting Personnel</div>
+                </div>
+            </td>
+
+            <td style="height:22mm;vertical-align:top">
+                Certified Correct:
+                <div class="sg">
+                    <input class="ln c">
+                    <div class="cap">
+                        Head, Accounting Division/Unit
+                    </div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+<script>
+const journalRows = document.getElementById("journalRows");
+
+function createJournalRow() {
+    const tr = document.createElement("tr");
+
+    tr.innerHTML = `
+        <td><input></td>
+        <td><input></td>
+        <td><input></td>
+        <td><input class="c"></td>
+        <td>
+            <input type="number" min="0" step="0.01"
+                   class="debit dr money r">
+        </td>
+        <td>
+            <input type="number" min="0" step="0.01"
+                   class="credit cr money r">
+        </td>
+    `;
+
+    return tr;
+}
+
+// Start with 33 rows, following the reference form.
+for (let i = 0; i < 33; i++) {
+    journalRows.appendChild(createJournalRow());
+}
+
+function addEntry() {
+    journalRows.appendChild(createJournalRow());
+    calculateJournal();
+}
+
+function removeEntry() {
+    if (journalRows.rows.length > 1) {
+        journalRows.deleteRow(-1);
+        calculateJournal();
+    }
+}
+
+function calculateJournal() {
+    let debit = 0;
+    let credit = 0;
+    let hasEntry = false;
+
+    journalRows.querySelectorAll("tr").forEach(row => {
+        const rowDebit = Math.max(
+            0, Number(row.querySelector(".debit").value) || 0
+        );
+
+        const rowCredit = Math.max(
+            0, Number(row.querySelector(".credit").value) || 0
+        );
+        debit += rowDebit;
+        credit += rowCredit;
+        hasEntry = hasEntry || rowDebit !== 0 || rowCredit !== 0;
+    });
+
+    document.getElementById("totalDebit").value =
+        hasEntry ? debit.toFixed(2) : "";
+
+    document.getElementById("totalCredit").value =
+        hasEntry ? credit.toFixed(2) : "";
+
+    const difference = Math.round((debit - credit) * 100) / 100;
+    const message = document.getElementById("journalBalance");
+    message.textContent = !hasEntry ? "" : difference === 0
+        ? "Debit = Credit"
+        : "Out of balance by " + Math.abs(difference).toFixed(2);
+    message.className = "msg no-print " + (!hasEntry ? "" : difference ? "bad" : "ok");
+}
+
+journalRows.addEventListener("input", calculateJournal);
+
+calculateJournal();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="../script.js"></script>
+
+</body>
+</html>
