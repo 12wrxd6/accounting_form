@@ -215,6 +215,15 @@ function recalc() {
 // ===== Auto-save (stored in this browser only, one key per form) =====
 const KEY = 'ngas:' + location.pathname.split('/').pop();
 const FORM_KEY = location.pathname.split('/').pop();
+const REC_KEY = 'ngas:rec:' + FORM_KEY;      // remembers which saved record is open
+
+// State of the saved-records feature
+let currentRecordId = Number(localStorage.getItem(REC_KEY)) || null; // record being edited (for Update)
+let cloudState = null;          // form snapshot at the last save / open (used for the unsaved-changes warning)
+let loggedIn = false;
+let allRecords = [];            // list shown in Saved Records
+let skipUnloadWarning = false;
+let opening = false;
 
 // Copy typed values into the HTML so they can be saved
 function snapshot() {
@@ -295,6 +304,17 @@ function errorText(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+// True when the form differs from the last version saved to / opened from Supabase
+function isDirty() {
+  try {
+    return $('.sheet') && cloudState !== null && snapshot() !== cloudState;
+  } catch (e) {
+    return false;
+  }
+}
+
+
+// ===== Record names =====
 const RECORD_NAME_LABELS = {
   'disbursement-voucher.html': [/DV\s*No\.?/i, /Payee/i],
   'general-ledger.html': [/Account Name/i, /Account Title/i],
@@ -344,7 +364,104 @@ function recordName() {
   return parts.slice(0, 2).join(' | ') || document.title.replace(/\s+-\s+.*/, '');
 }
 
+
+// ===== Shared fields (type once, fills every form) =====
+// Entity Name and Fund Cluster already use data-shared in the HTML.
+// These are added automatically by label. Payee is NOT shared because it changes with every voucher.
+const AUTO_SHARED = {
+  office: /Office\s*\/\s*Section/i,
+  rcc: /Responsibility Center Code/i,
+};
+
+function tagSharedFields() {
+  $$('label', $('.sheet')).forEach((label) => {
+    const control = $('input', label);
+    if (!control || control.dataset.shared || control.readOnly || control.type !== 'text') return;
+    const text = labelText(label);
+    for (const [key, pattern] of Object.entries(AUTO_SHARED)) {
+      if (pattern.test(text)) { control.dataset.shared = key; break; }
+    }
+  });
+}
+
+
+// ===== Suggestions (remembers what you typed before) =====
+const SUGGEST_FIELDS = {
+  payee: /Payee/i,
+  supplier: /Supplier/i,
+  office: /Office\s*\/\s*Section/i,
+  item: /Item\b/i,
+};
+
+function suggestTargets() {
+  const out = [];
+  $$('label', $('.sheet')).forEach((label) => {
+    const control = $('input', label);
+    if (!control || control.readOnly || control.type !== 'text') return;
+    const text = labelText(label);
+    for (const [key, pattern] of Object.entries(SUGGEST_FIELDS)) {
+      if (pattern.test(text)) { out.push({ control, key }); break; }
+    }
+  });
+  return out;
+}
+
+function getSuggestions(key) {
+  try { return JSON.parse(localStorage.getItem('suggest:' + key)) || []; } catch (e) { return []; }
+}
+
+function refreshDatalist(key) {
+  let list = document.getElementById('dl-' + key);
+  if (!list) {
+    list = document.createElement('datalist');
+    list.id = 'dl-' + key;
+    document.body.appendChild(list);
+  }
+  list.replaceChildren(...getSuggestions(key).map((value) => {
+    const option = document.createElement('option');
+    option.value = value;
+    return option;
+  }));
+}
+
+function addSuggestion(key, value) {
+  value = String(value || '').trim();
+  if (!value || value.length > 80) return;
+  const list = getSuggestions(key).filter((v) => v.toLowerCase() !== value.toLowerCase());
+  list.unshift(value);
+  try { localStorage.setItem('suggest:' + key, JSON.stringify(list.slice(0, 100))); } catch (e) {}
+  refreshDatalist(key);
+}
+
+function setupSuggestions() {
+  suggestTargets().forEach(({ control, key }) => {
+    control.setAttribute('list', 'dl-' + key);
+    control.setAttribute('autocomplete', 'off');
+    refreshDatalist(key);
+  });
+}
+
+function learnSuggestions() {
+  suggestTargets().forEach(({ control, key }) => addSuggestion(key, control.value));
+}
+
+
+// ===== Saved Records (Supabase) =====
+function addRecordStyles() {
+  const style = document.createElement('style');
+  style.textContent = `
+    .saved-records .rec-search { width: 100%; max-width: 360px; padding: 6px 10px; margin: 0 0 10px; box-sizing: border-box; }
+    .saved-records tr.clickable { cursor: pointer; }
+    .saved-records tr.clickable:hover { background: #eef6ee; }
+    .saved-records tr.current { background: #fff4cc; }
+    .saved-records tr.current td:first-child::before { content: "Editing: "; font-weight: 600; }
+  `;
+  document.head.appendChild(style);
+}
+
 function addSavedRecordsList() {
+  addRecordStyles();
+
   const section = document.createElement('section');
   section.id = 'savedRecords';
   section.className = 'saved-records no-print';
@@ -352,6 +469,17 @@ function addSavedRecordsList() {
   const heading = document.createElement('h2');
   heading.textContent = 'Saved Records';
   section.appendChild(heading);
+
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.id = 'savedSearch';
+  search.className = 'rec-search';
+  search.placeholder = 'Search saved records...';
+  search.addEventListener('input', (e) => {
+    e.stopPropagation(); // keep the form's auto-save from reacting to the search box
+    renderSavedRecords();
+  });
+  section.appendChild(search);
 
   const table = document.createElement('table');
   table.innerHTML = '<thead><tr><th>Name</th><th>Date Saved</th><th></th></tr></thead><tbody id="savedRecordsList"></tbody>';
@@ -361,30 +489,72 @@ function addSavedRecordsList() {
 }
 
 function renderSavedRecords(records) {
+  if (Array.isArray(records)) allRecords = records;
   const list = $('#savedRecordsList');
   if (!list) return;
   list.replaceChildren();
 
-  if (!records.length) {
+  const term = (($('#savedSearch') || {}).value || '').trim().toLowerCase();
+  const shown = !term ? allRecords : allRecords.filter((record) => {
+    const date = new Date(record.created_at);
+    const dateText = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    return ((record.record_name || '') + ' ' + dateText).toLowerCase().includes(term);
+  });
+
+  if (!shown.length) {
     const row = list.insertRow();
     const cell = row.insertCell();
     cell.colSpan = 3;
-    cell.textContent = 'No saved records yet.';
+    cell.textContent = allRecords.length ? 'No matching records.' : 'No saved records yet.';
     return;
   }
 
-  records.forEach((record) => {
+  shown.forEach((record) => {
     const row = list.insertRow();
+    row.className = 'clickable' + (record.id === currentRecordId ? ' current' : '');
+    row.title = 'Click to open this record';
     row.insertCell().textContent = record.record_name || document.title;
     const date = new Date(record.created_at);
     row.insertCell().textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+
     const action = row.insertCell();
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = 'Open';
-    button.addEventListener('click', () => openSavedRecord(record, button));
-    action.appendChild(button);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSavedRecord(record, del);
+    });
+    action.appendChild(del);
+
+    row.addEventListener('click', () => openSavedRecord(record));
   });
+}
+
+async function requireSession() {
+  if (typeof db === 'undefined') throw new Error('Supabase connection is unavailable.');
+  const { data: { session }, error } = await db.auth.getSession();
+  if (error) throw error;
+  if (!session) throw new Error('Please log in first.');
+  return session;
+}
+
+// Remember which saved record is open (so Update knows what to replace)
+function setCurrent(id) {
+  currentRecordId = id || null;
+  try {
+    if (currentRecordId) localStorage.setItem(REC_KEY, String(currentRecordId));
+    else localStorage.removeItem(REC_KEY);
+  } catch (e) {}
+  refreshButtons();
+  renderSavedRecords();
+}
+
+function refreshButtons() {
+  const saveBtn = $('#cloudSaveBtn');
+  const updateBtn = $('#cloudUpdateBtn');
+  if (saveBtn) saveBtn.disabled = !loggedIn;
+  if (updateBtn) updateBtn.disabled = !(loggedIn && currentRecordId);
 }
 
 async function loadSavedRecords(userId) {
@@ -395,33 +565,50 @@ async function loadSavedRecords(userId) {
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw error;
+  // The remembered record may have been deleted already
+  if (currentRecordId && !data.some((r) => r.id === currentRecordId)) {
+    currentRecordId = null;
+    try { localStorage.removeItem(REC_KEY); } catch (e) {}
+    refreshButtons();
+  }
   renderSavedRecords(data);
   return data.length;
 }
 
-async function saveToSupabase(button) {
+function setBusy(button, text) {
+  if (!button.dataset.label) button.dataset.label = button.textContent;
   button.disabled = true;
-  button.textContent = 'Saving...';
+  button.textContent = text;
+}
+
+function unsetBusy(button) {
+  button.textContent = button.dataset.label || button.textContent;
+  refreshButtons();
+}
+
+// Save as a NEW record (also works as "duplicate": open a record, edit, Save as New)
+async function saveToSupabase(button) {
+  setBusy(button, 'Saving...');
   save();
+  learnSuggestions();
   const formState = snapshot();
   const name = recordName();
   formStatus('Saving to Supabase...');
 
   try {
-    if (typeof db === 'undefined') throw new Error('Supabase connection is unavailable.');
-    const { data: { session }, error: authError } = await db.auth.getSession();
-    if (authError) throw authError;
-    if (!session) throw new Error('Please log in before saving to Supabase.');
-
-    const { error } = await db.from('form_saves').insert({
+    const session = await requireSession();
+    const { data, error } = await db.from('form_saves').insert({
       user_id: session.user.id,
       form_key: FORM_KEY,
       record_name: name,
       form_state: formState,
-    });
+    }).select('id').single();
     if (error) throw error;
 
-    formStatus('Saved "' + name + '" to Supabase.');
+    cloudState = formState;
+    currentRecordId = data.id;
+    try { localStorage.setItem(REC_KEY, String(data.id)); } catch (e) {}
+    formStatus('Saved new record "' + name + '" to Supabase.');
     try {
       await loadSavedRecords(session.user.id);
     } catch (error) {
@@ -430,18 +617,80 @@ async function saveToSupabase(button) {
   } catch (error) {
     formStatus('Supabase save failed: ' + errorText(error));
   } finally {
-    button.disabled = false;
-    button.textContent = 'Save to Supabase';
+    unsetBusy(button);
   }
 }
 
-async function openSavedRecord(record, button) {
+// Replace the record that is currently open
+async function updateSupabaseRecord(button) {
+  if (!currentRecordId) {
+    formStatus('Open a saved record first, or use Save as New.');
+    return;
+  }
+  const record = allRecords.find((r) => r.id === currentRecordId);
+  const label = record ? record.record_name : 'this record';
+  if (!confirm('Replace the saved record "' + label + '" with the current form data?')) return;
+
+  setBusy(button, 'Updating...');
+  save();
+  learnSuggestions();
+  const formState = snapshot();
+  const name = recordName();
+  formStatus('Updating record...');
+
+  try {
+    const session = await requireSession();
+    const { data, error } = await db.from('form_saves')
+      .update({ record_name: name, form_state: formState })
+      .eq('id', currentRecordId)
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY)
+      .select('id');
+    if (error) throw error;
+    if (!data || !data.length) {
+      setCurrent(null);
+      throw new Error('That record no longer exists. Use Save as New.');
+    }
+
+    cloudState = formState;
+    formStatus('Updated "' + name + '".');
+    try {
+      await loadSavedRecords(session.user.id);
+    } catch (error) {
+      formStatus('Updated, but the list could not refresh: ' + errorText(error));
+    }
+  } catch (error) {
+    formStatus('Update failed: ' + errorText(error));
+  } finally {
+    unsetBusy(button);
+  }
+}
+
+async function deleteSavedRecord(record, button) {
+  if (!confirm('Delete "' + (record.record_name || 'this record') + '"? This cannot be undone.')) return;
   button.disabled = true;
   try {
-    if (typeof db === 'undefined') throw new Error('Supabase connection is unavailable.');
-    const { data: { session }, error: authError } = await db.auth.getSession();
-    if (authError) throw authError;
-    if (!session) throw new Error('Please log in before opening a saved record.');
+    const session = await requireSession();
+    const { error } = await db.from('form_saves')
+      .delete()
+      .eq('id', record.id)
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY);
+    if (error) throw error;
+    if (record.id === currentRecordId) setCurrent(null);
+    await loadSavedRecords(session.user.id);
+    formStatus('Deleted "' + record.record_name + '".');
+  } catch (error) {
+    formStatus('Unable to delete: ' + errorText(error));
+    button.disabled = false;
+  }
+}
+
+async function openSavedRecord(record) {
+  if (opening) return;
+  opening = true;
+  try {
+    const session = await requireSession();
 
     const { data, error } = await db.from('form_saves')
       .select('form_state')
@@ -455,20 +704,22 @@ async function openSavedRecord(record, button) {
       return;
     }
 
-    const localState = localStorage.getItem(KEY);
-    if (localState && localState !== data.form_state && formHasValues()
-      && !confirm('Open "' + record.record_name + '" and replace the current form data?')) return;
+    if (isDirty() && !confirm('You have unsaved changes. Open "' + record.record_name + '" and replace the current form data?')) return;
 
     if (!restore(data.form_state)) {
       formStatus('This saved record does not match the current form version.');
       return;
     }
     refreshForm();
-    formStatus('Opened "' + record.record_name + '".');
+    cloudState = snapshot();
+    learnSuggestions();
+    setCurrent(record.id);
+    formStatus('Opened "' + record.record_name + '". Edit, then Update Record, or Save as New to make a copy.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
     formStatus('Unable to open saved record: ' + errorText(error));
   } finally {
-    button.disabled = false;
+    opening = false;
   }
 }
 
@@ -481,16 +732,18 @@ async function loadFromSupabase() {
     const { data: { session }, error: authError } = await db.auth.getSession();
     if (authError) throw authError;
     if (!session) {
-      button.disabled = true;
+      loggedIn = false;
+      refreshButtons();
       formStatus('Log in to save this form to Supabase.');
       return;
     }
-    button.disabled = false;
+    loggedIn = true;
+    refreshButtons();
 
     const count = await loadSavedRecords(session.user.id);
     formStatus(count
-      ? count + ' saved record(s). Select Open to load one into this form.'
-      : 'No saved records yet. Fill in the form and select Save to Supabase.');
+      ? count + ' saved record(s). Click a row to open it.'
+      : 'No saved records yet. Fill in the form and select Save as New.');
   } catch (error) {
     formStatus('Unable to load from Supabase: ' + errorText(error));
   }
@@ -501,13 +754,25 @@ function addSupabaseSaveButton() {
   const status = $('#status');
   if (!toolbar || !status) return;
 
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'cloudSaveBtn';
-  button.className = 'pri';
-  button.textContent = 'Save to Supabase';
-  button.addEventListener('click', () => saveToSupabase(button));
-  status.insertAdjacentElement('afterend', button);
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.id = 'cloudSaveBtn';
+  saveBtn.className = 'pri';
+  saveBtn.textContent = 'Save as New';
+  saveBtn.title = 'Save this form as a new record';
+  saveBtn.disabled = true;
+  saveBtn.addEventListener('click', () => saveToSupabase(saveBtn));
+
+  const updateBtn = document.createElement('button');
+  updateBtn.type = 'button';
+  updateBtn.id = 'cloudUpdateBtn';
+  updateBtn.textContent = 'Update Record';
+  updateBtn.title = 'Replace the saved record you opened';
+  updateBtn.disabled = true;
+  updateBtn.addEventListener('click', () => updateSupabaseRecord(updateBtn));
+
+  status.insertAdjacentElement('afterend', saveBtn);
+  saveBtn.insertAdjacentElement('afterend', updateBtn);
 }
 
 // ===== Row and form buttons =====
@@ -538,7 +803,9 @@ function removeRow(id) {
 // Clear the current form
 function clearForm() {
   if (confirm('Clear this form in this browser? Supabase saved records will remain available in the list below.')) {
+    skipUnloadWarning = true;
     localStorage.removeItem(KEY);
+    localStorage.removeItem(REC_KEY);
     location.reload();
   }
 }
@@ -546,6 +813,7 @@ function clearForm() {
 // Delete all saved data of all forms (used by the menu page)
 function resetAll() {
   if (confirm('Delete ALL form data saved in this browser? Supabase data will not be deleted.')) {
+    skipUnloadWarning = true;
     Object.keys(localStorage)
       .filter((k) => k.startsWith('ngas:') || k.startsWith('shared:'))
       .forEach((k) => localStorage.removeItem(k));
@@ -588,7 +856,7 @@ function expand() {
 
 
 // ===== Start-up =====
-// Restore saved data, fill the shared Entity Name / Fund Cluster, then compute
+// Restore saved data, fill the shared fields, then compute
 document.addEventListener('DOMContentLoaded', () => {
   renderLucideIcons();
   let restored = false;
@@ -598,6 +866,8 @@ document.addEventListener('DOMContentLoaded', () => {
       restored = restore(d);
     }
     else expand();
+    tagSharedFields();
+    setupSuggestions();
     addSupabaseSaveButton();
     addSavedRecordsList();
   }
@@ -611,7 +881,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (input) input.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
-  if ($('.sheet')) loadFromSupabase();
+  if ($('.sheet')) {
+    learnSuggestions();
+    cloudState = snapshot();   // baseline for the unsaved-changes warning
+    loadFromSupabase();
+  }
 });
 
 // On every keystroke: save shared fields, recompute and auto-save
@@ -624,6 +898,15 @@ document.addEventListener('input', (e) => {
 
 // Also save when a checkbox or date changes
 document.addEventListener('change', () => save());
+
+// Warn before leaving the page with changes that are not saved to Supabase
+window.addEventListener('beforeunload', (e) => {
+  if (skipUnloadWarning || !$('.sheet')) return;
+  if (isDirty()) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 // When a form is opened inside the main menu (iframe), hide its back link.
 if (window.self !== window.top) {
@@ -643,6 +926,13 @@ document.addEventListener('focusout', (e) => {
     recalc();
     save();
   }
+});
+
+// Remember Payee / Supplier / Office / Item values for the suggestion lists
+document.addEventListener('focusout', (e) => {
+  const t = e.target;
+  const list = t.getAttribute && t.getAttribute('list');
+  if (list && list.startsWith('dl-')) addSuggestion(list.slice(3), t.value);
 });
 
 document.addEventListener('keydown', (e) => {
