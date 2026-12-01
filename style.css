@@ -128,3 +128,52 @@ tr { page-break-inside: avoid; }
 .card span { display: none; }
 .menu footer { margin-top: 18px; font-size: 12px; color: #444; }
 .menu button { background: #fff; color: #000; border: 1px solid #777; border-radius: 3px; padding: 5px 10px; cursor: pointer; margin-top: 8px; }
+
+/* =====================================================================
+   RESPONSIVE (phones and tablets)
+   Paste this at the very END of style.css.
+   "screen" means these rules never affect printing.
+   ===================================================================== */
+
+/* Tablets: the wide (landscape) forms scroll sideways instead of being squeezed */
+@media screen and (max-width: 1150px) {
+  .sheet.land { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sheet.land > * { min-width: 900px; }
+}
+
+/* Phones and small tablets */
+@media screen and (max-width: 800px) {
+
+  /* Toolbar: status on its own line, bigger buttons that wrap */
+  .toolbar { padding: 8px; gap: 6px; }
+  .toolbar .sp { display: none; }
+  #status { flex: 1 1 100%; font-size: 12px; }
+  .toolbar a, .toolbar button { padding: 9px 12px; min-height: 40px; font-size: 14px; }
+
+  /* Paper form: keeps a readable size and scrolls sideways inside its own box.
+     Pinch-zoom also works. */
+  .sheet { width: 100%; max-width: 100%; margin: 6px 0; padding: 6px;
+           overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sheet.land { width: 100%; }
+  .sheet > * { min-width: 640px; }
+  .sheet.land > * { min-width: 900px; }
+
+  /* Easier to tap cells */
+  table.dt tbody td input { height: 30px; }
+  input, textarea { padding: 4px 3px; }
+
+  /* Saved Records: card list instead of a table */
+  .saved-records { margin: 10px 8px; padding: 10px; max-width: none; }
+  .saved-records .rec-search { max-width: none; width: 100%; font-size: 16px; padding: 10px 12px; }
+  .saved-records table,
+  .saved-records tbody,
+  .saved-records tr,
+  .saved-records td { display: block; width: 100%; }
+  .saved-records thead { display: none; }
+  .saved-records tr { border: 1px solid #bbb; border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #fff; }
+  .saved-records tr.current { border-color: #d9a016; }
+  .saved-records td { border: 0; padding: 2px 0; }
+  .saved-records td:first-child { font-weight: bold; font-size: 14px; word-break: break-word; }
+  .saved-records td:nth-child(2) { color: #555; font-size: 12px; margin-bottom: 6px; }
+  .saved-records button { width: 100%; min-height: 42px; font-size: 14px; }
+}
