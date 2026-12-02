@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Disbursement Voucher</title>
+    <title>Disbursement Voucher - Appendix 32</title>
+    <link rel="icon" type="image/png" href="../logo.png">
     <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -14,57 +14,88 @@
     <b>Disbursement Voucher</b>
     <span class="sp"></span>
     <span id="status">Auto-saved in this browser</span>
-    <button onclick="addRow('particulars')"><span class="icon" data-lucide="Plus"></span> Add Row</button>
-    <button onclick="removeRow('particulars')"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="addRow('dvTable')"><span class="icon" data-lucide="Plus"></span> Add Row</button>
+    <button onclick="removeRow('dvTable')"><span class="icon" data-lucide="Minus"></span> Remove Row</button>
+    <button onclick="addRow('entryTable')"><span class="icon" data-lucide="Plus"></span> Add Entry</button>
+    <button onclick="removeRow('entryTable')"><span class="icon" data-lucide="Minus"></span> Remove Entry</button>
     <button onclick="clearForm()"><span class="icon" data-lucide="Trash2"></span> Clear</button>
     <button onclick="printForm()"><span class="icon" data-lucide="Printer"></span> Print</button>
 </div>
 
 <div class="sheet">
 
-    <!-- SCHOOL HEADER -->
-    <div class="school-header">
-        <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'">
-        <div class="sch-text">
-            <div class="sch-republic">Republic of the Philippines</div>
-            <div class="sch-name">Agusan del Sur State University</div>
-            <div class="sch-address">Bunawan, Agusan del Sur</div>
-            <div class="sch-system">Accounting Forms Management System</div>
-        </div>
-    </div>
+    <div class="appendix">Appendix 32</div>
 
-    <div class="appendix">Accounting Form</div>
-    <h1 class="title">DISBURSEMENT VOUCHER</h1>
-
+    <!-- TITLE, ENTITY NAME, FUND CLUSTER, DATE, DV NO. -->
     <table class="f">
         <colgroup>
-            <col style="width:65%">
-            <col style="width:35%">
+            <col style="width:66%">
+            <col style="width:34%">
+        </colgroup>
+        <tr>
+            <td style="vertical-align:middle">
+                <div style="display:flex;align-items:center;gap:10px">
+                    <img src="../logo.png" alt="ASSU Logo" onerror="this.style.display='none'"
+                         style="width:72px;height:72px;object-fit:contain;flex-shrink:0">
+                    <div style="flex:1;min-width:0">
+                        <label class="fld">
+                            <b>Entity Name :</b>
+                            <input class="ln" data-shared="entity">
+                        </label>
+                        <h1 class="title" style="margin:12px 0 4px">DISBURSEMENT VOUCHER</h1>
+                    </div>
+                </div>
+            </td>
+            <td>
+                <label class="fld">
+                    <b>Fund Cluster :</b>
+                    <input class="ln" data-shared="fund">
+                </label>
+                <label class="fld">
+                    <b>Date :</b>
+                    <input class="ln" type="date">
+                </label>
+                <label class="fld">
+                    <b>DV No. :</b>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+    </table>
+
+    <!-- MODE OF PAYMENT -->
+    <table class="f">
+        <colgroup>
+            <col style="width:16%">
+            <col style="width:84%">
+        </colgroup>
+        <tr>
+            <td><b>Mode of Payment</b></td>
+            <td>
+                <label class="chk"><input type="checkbox"> MDS Check</label>
+                <label class="chk"><input type="checkbox"> Commercial Check</label>
+                <label class="chk"><input type="checkbox"> ADA</label>
+                <label class="chk"><input type="checkbox"> Others (Please specify)</label>
+                <input class="ln" style="width:110px;display:inline-block">
+            </td>
+        </tr>
+    </table>
+
+    <!-- PAYEE -->
+    <table class="f">
+        <colgroup>
+            <col style="width:50%">
+            <col style="width:26%">
+            <col style="width:24%">
         </colgroup>
         <tr>
             <td>
                 <label class="fld">
-                    <b>Entity Name:</b>
-                    <input class="ln" data-shared="entity">
+                    <b>Payee</b>
+                    <input class="ln">
                 </label>
             </td>
             <td>
-                <label class="fld">
-                    <b>Fund Cluster:</b>
-                    <input class="ln" data-shared="fund">
-                </label>
-            </td>
-        </tr>
-        <tr>
-            <td>
-                <label class="fld">
-                    <b>Payee:</b>
-                    <input class="ln">
-                </label>
-                <label class="fld">
-                    <b>Address:</b>
-                    <input class="ln">
-                </label>
                 <label class="fld">
                     <b>TIN/Employee No.:</b>
                     <input class="ln">
@@ -72,152 +103,214 @@
             </td>
             <td>
                 <label class="fld">
-                    <b>DV No.:</b>
+                    <b>ORS/BURS No.:</b>
                     <input class="ln">
                 </label>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="3">
                 <label class="fld">
-                    <b>Date:</b>
-                    <input type="date" class="ln">
+                    <b>Address</b>
+                    <input class="ln">
                 </label>
-                <label class="fld">
-                    <b>Mode of Payment:</b>
-                </label>
-                <label><input type="checkbox"> MDS Check</label>
-                <label><input type="checkbox"> Commercial Check</label>
-                <label><input type="checkbox"> ADA</label>
-                <label><input type="checkbox"> Others</label>
             </td>
         </tr>
     </table>
 
-    <table class="f" data-calc="sum">
-        <tr>
-            <th>PARTICULARS</th>
-            <th style="width:25%">AMOUNT</th>
-        </tr>
-        <tbody id="particulars" data-rows="8">
+    <!-- PARTICULARS -->
+    <table class="f dt" id="dvTable" data-calc="sum" data-rows="6">
+        <colgroup>
+            <col style="width:46%">
+            <col style="width:18%">
+            <col style="width:14%">
+            <col style="width:22%">
+        </colgroup>
+        <thead>
             <tr>
+                <th>Particulars</th>
+                <th>Responsibility Center</th>
+                <th>MFO/PAP</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><textarea rows="2"></textarea></td>
                 <td><input></td>
-                <td><input class="amt money r" type="number"
-                           min="0" step="0.01"></td>
+                <td><input></td>
+                <td><input class="amt money r"></td>
             </tr>
         </tbody>
         <tfoot>
             <tr>
-                <td class="r"><b>TOTAL</b></td>
+                <td colspan="3" class="r"><b>Amount Due</b></td>
                 <td><input class="grand money r" readonly></td>
             </tr>
         </tfoot>
     </table>
 
+    <!-- A. CERTIFIED (SUPERVISOR) -->
     <table class="f">
         <tr>
             <td>
-                <b>Amount in Words:</b>
-                <textarea class="words" rows="2" readonly></textarea>
-            </td>
-        </tr>
-        <tr>
-            <td>
-                <b>Explanation / Purpose:</b>
-                <textarea rows="3"></textarea>
+                <b>A.</b> Certified: Expenses/Cash Advance necessary, lawful and incurred under my direct supervision.
+                <div class="sg"><input class="ln c"></div>
+                <div class="cap">Printed Name, Designation and Signature of Supervisor</div>
             </td>
         </tr>
     </table>
 
-    <table class="f">
-        <tr>
-            <th colspan="2">CERTIFICATION</th>
-        </tr>
-        <tr>
-            <td style="width:50%">
-                <b>Certified:</b><br>
-                Expenses/Cash Advance necessary, lawful and
-                incurred under my direct supervision.
-                <div class="sg">
-                    <input class="ln c">
-                    <div class="cap">Signature over Printed Name</div>
-                    <input class="ln c">
-                    <div class="cap">Position / Designation</div>
-                    <input class="ln c">
-                    <div class="cap">Date</div>
-                </div>
-            </td>
-            <td>
-                <b>Certified:</b><br>
-                Supporting documents complete and proper,
-                and amount is correct.
-                <div class="sg">
-                    <input class="ln c">
-                    <div class="cap">Signature over Printed Name</div>
-                    <input class="ln c">
-                    <div class="cap">Position / Designation</div>
-                    <input class="ln c">
-                    <div class="cap">Date</div>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <th colspan="2">APPROVAL</th>
-        </tr>
-        <tr>
-            <td colspan="2">
-                <b>Approved for payment:</b>
-                <div class="sg">
-                    <input class="ln c">
-                    <div class="cap">Authorized Official</div>
-                    <input class="ln c">
-                    <div class="cap">Position / Designation</div>
-                    <input class="ln c">
-                    <div class="cap">Date</div>
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <table class="f">
-        <tr>
-            <th colspan="2">ACCOUNTING ENTRY</th>
-        </tr>
-        <tr>
-            <th>Account Title</th>
-            <th>Amount</th>
-        </tr>
-        <tbody id="accounts" data-rows="3">
+    <!-- B. ACCOUNTING ENTRY -->
+    <table class="f dt" id="entryTable" data-rows="4">
+        <colgroup>
+            <col style="width:46%">
+            <col style="width:18%">
+            <col style="width:18%">
+            <col style="width:18%">
+        </colgroup>
+        <thead>
+            <tr>
+                <th class="l" colspan="4"><b>B.</b> Accounting Entry:</th>
+            </tr>
+            <tr>
+                <th>Account Title</th>
+                <th>UACS Code</th>
+                <th>Debit</th>
+                <th>Credit</th>
+            </tr>
+        </thead>
+        <tbody>
             <tr>
                 <td><input></td>
-                <td><input class="money r" type="number" min="0"></td>
+                <td><input class="uacs"></td>
+                <td><input class="money r"></td>
+                <td><input class="money r"></td>
             </tr>
         </tbody>
+    </table>
+
+    <!-- C. CERTIFIED  /  D. APPROVED FOR PAYMENT -->
+    <table class="f">
+        <colgroup>
+            <col style="width:14%">
+            <col style="width:36%">
+            <col style="width:14%">
+            <col style="width:36%">
+        </colgroup>
         <tr>
-            <td><b>ORS/BURS No.:</b> <input class="ln"></td>
-            <td><b>JEV No.:</b> <input class="ln"></td>
+            <td colspan="2"><b>C.</b> <b>Certified:</b></td>
+            <td colspan="2"><b>D.</b> <b>Approved for Payment</b></td>
+        </tr>
+        <tr>
+            <td colspan="2" style="vertical-align:top">
+                <label class="chk" style="display:block;white-space:normal;margin:2px 0"><input type="checkbox"> Cash available</label>
+                <label class="chk" style="display:block;white-space:normal;margin:2px 0"><input type="checkbox"> Subject to Authority to Debit Account (when applicable)</label>
+                <label class="chk" style="display:block;white-space:normal;margin:2px 0"><input type="checkbox"> Supporting documents complete and amount claimed proper</label>
+            </td>
+            <td colspan="2" style="height:22mm"></td>
+        </tr>
+        <tr style="height:12mm">
+            <td class="c">Signature</td>
+            <td><input></td>
+            <td class="c">Signature</td>
+            <td><input></td>
+        </tr>
+        <tr>
+            <td class="c">Printed Name</td>
+            <td><input></td>
+            <td class="c">Printed Name</td>
+            <td><input></td>
+        </tr>
+        <tr>
+            <td class="c">Position</td>
+            <td>
+                <input>
+                <div class="cap">Head, Accounting Unit/Authorized Representative</div>
+            </td>
+            <td class="c">Position</td>
+            <td>
+                <input>
+                <div class="cap">Agency Head/Authorized Representative</div>
+            </td>
+        </tr>
+        <tr>
+            <td class="c">Date</td>
+            <td><input type="date"></td>
+            <td class="c">Date</td>
+            <td><input type="date"></td>
         </tr>
     </table>
 
+    <!-- E. RECEIPT OF PAYMENT -->
     <table class="f">
+        <colgroup>
+            <col style="width:28%">
+            <col style="width:20%">
+            <col style="width:28%">
+            <col style="width:24%">
+        </colgroup>
         <tr>
-            <th colspan="2">RECEIPT OF PAYMENT</th>
-        </tr>
-        <tr>
-            <td colspan="2">
-                Received from ________________________________
-                the amount of ________________________________
-                as full payment for the above purpose.
+            <td colspan="3"><b>E.</b> <b>Receipt of Payment</b></td>
+            <td>
+                <label class="fld">
+                    <span>JEV No.:</span>
+                    <input class="ln">
+                </label>
             </td>
         </tr>
         <tr>
             <td>
-                <div class="sg">
-                    <input class="ln c">
-                    <div class="cap">Signature of Payee / Representative</div>
-                </div>
+                <label class="fld">
+                    <span>Check/ADA No.:</span>
+                    <input class="ln">
+                </label>
             </td>
             <td>
-                <div class="sg">
-                    <input class="ln c">
-                    <div class="cap">Date Received</div>
-                </div>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Bank Name &amp; Account Number:</span>
+                    <input class="ln">
+                </label>
+            </td>
+            <td rowspan="3" style="vertical-align:top">
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+        </tr>
+        <tr>
+            <td style="height:10mm">
+                <label class="fld">
+                    <span>Signature:</span>
+                    <input class="ln">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Date:</span>
+                    <input class="ln" type="date">
+                </label>
+            </td>
+            <td>
+                <label class="fld">
+                    <span>Printed Name:</span>
+                    <input class="ln">
+                </label>
+            </td>
+        </tr>
+        <tr>
+            <td colspan="3">
+                <label class="fld">
+                    <span>Official Receipt No. &amp; Date/Other Documents:</span>
+                    <input class="ln">
+                </label>
             </td>
         </tr>
     </table>
@@ -227,5 +320,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../supabase-config.js"></script>
 <script src="../script.js"></script>
+<script src="../check-picker.js"></script>
+
 </body>
 </html>
