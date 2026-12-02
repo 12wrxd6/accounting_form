@@ -6,6 +6,13 @@
     <title>Disbursement Voucher - Appendix 32</title>
     <link rel="icon" type="image/png" href="../logo.png">
     <link rel="stylesheet" href="../style.css">
+    <style>
+        /* Empty date fields print blank instead of "mm/dd/yyyy" */
+        @media print {
+            input[type=date].empty { color: transparent; }
+            input[type=date].empty::-webkit-datetime-edit { opacity: 0; }
+        }
+    </style>
 </head>
 <body>
 
@@ -144,7 +151,8 @@
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="3" class="r"><b>Amount Due</b></td>
+                <td class="c"><b>Amount Due</b></td>
+                <td colspan="2"></td>
                 <td><input class="grand money r" readonly></td>
             </tr>
         </tfoot>
@@ -273,8 +281,8 @@
                 </label>
             </td>
             <td>
-                <label class="fld">
-                    <span>Bank Name &amp; Account Number:</span>
+                <label class="fld" style="flex-direction:column;align-items:stretch;gap:2px">
+                    <span style="white-space:normal">Bank Name &amp; Account Number:</span>
                     <input class="ln">
                 </label>
             </td>
@@ -321,6 +329,18 @@
 <script src="../supabase-config.js"></script>
 <script src="../script.js"></script>
 <script src="../check-picker.js"></script>
+<script>
+// Mark empty date fields so they print blank (no "mm/dd/yyyy")
+function markEmptyDates() {
+    document.querySelectorAll('input[type=date]').forEach(function (e) {
+        e.classList.toggle('empty', !e.value);
+    });
+}
+document.addEventListener('input', markEmptyDates);
+document.addEventListener('change', markEmptyDates);
+window.addEventListener('beforeprint', markEmptyDates);
+window.addEventListener('load', markEmptyDates);
+</script>
 
 </body>
 </html>
