@@ -177,3 +177,5 @@ tr { page-break-inside: avoid; }
   .saved-records td:nth-child(2) { color: #555; font-size: 12px; margin-bottom: 6px; }
   .saved-records button { width: 100%; min-height: 42px; font-size: 14px; }
 }
+/* Hide the school header inside the forms (it is now in the top bar of index.html) */
+.school-header { display: none; }
