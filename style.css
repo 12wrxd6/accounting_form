@@ -130,26 +130,42 @@ tr { page-break-inside: avoid; }
 .menu button { background: #fff; color: #000; border: 1px solid #777; border-radius: 3px; padding: 5px 10px; cursor: pointer; margin-top: 8px; }
 /* Hide the school header inside the forms (it is now in the top bar of index.html) */
 .school-header { display: none; }
-/* ===== PAID STAMP ===== */
+
+/* ===== PAID STAMP (rubber-stamp look) ===== */
 .sheet { position: relative; }
 .paid-stamp {
   display: none;
   position: absolute;
-  top: 38%;
+  top: 36%;
   left: 50%;
-  transform: translate(-50%, -50%) rotate(-20deg);
-  font-family: Arial, sans-serif;
-  font-size: 90px;
+  transform: translate(-50%, -50%) rotate(-17deg);
+  font-family: "Arial Black", Impact, Arial, sans-serif;
+  font-size: 84px;
   font-weight: 900;
+  line-height: 1;
   letter-spacing: 12px;
-  color: #7c3aed;
-  border: 8px solid #7c3aed;
+  text-indent: 12px;
+  text-transform: uppercase;
+  color: #6d28d9;
+  padding: 10px 34px;
+  border: 7px solid #6d28d9;
   border-radius: 14px;
-  padding: 0 28px;
-  opacity: .6;
+  opacity: .72;
+  mix-blend-mode: multiply;
   pointer-events: none;
   user-select: none;
   z-index: 20;
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='220'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -14 10.2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='220'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -14 10.2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  -webkit-mask-size: 320px 220px;
+  mask-size: 320px 220px;
+}
+.paid-stamp::before {            /* inner thin border = double-line stamp */
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 3px solid #6d28d9;
+  border-radius: 8px;
 }
 .paid-stamp.show { display: block; }
 .toolbar button.paid { background: #7c3aed; color: #fff; border-color: #5b21b6; }
