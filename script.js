@@ -275,6 +275,7 @@ function restore(saved) {
     if (control.type === 'checkbox') control.checked = savedControl.hasAttribute('checked');
     else control.value = savedControl.value;
   });
+  setPaid(!!$('.paid-stamp.show', savedSheet));   // restore the PAID stamp
   return true;
 }
 
@@ -775,6 +776,59 @@ function addSupabaseSaveButton() {
   saveBtn.insertAdjacentElement('afterend', updateBtn);
 }
 
+
+// ===== Paid stamp =====
+function ensureStamp() {
+  const sheet = $('.sheet');
+  let stamp = $('.paid-stamp', sheet);
+  if (!stamp) {
+    stamp = document.createElement('div');
+    stamp.className = 'paid-stamp';
+    stamp.textContent = 'PAID';
+    stamp.setAttribute('aria-hidden', 'true');
+    sheet.appendChild(stamp);
+  }
+  return stamp;
+}
+
+function isPaid() {
+  const stamp = $('.sheet .paid-stamp');
+  return !!stamp && stamp.classList.contains('show');
+}
+
+function setPaid(paid) {
+  ensureStamp().classList.toggle('show', paid);
+  const btn = $('#paidBtn');
+  if (btn) {
+    btn.classList.toggle('on', paid);
+    btn.textContent = paid ? 'Unmark Paid' : 'Paid';
+  }
+}
+
+function addPaidButton() {
+  const toolbar = $('.toolbar');
+  if (!toolbar || !$('.sheet')) return;
+  ensureStamp();
+
+  let btn = $('#paidBtn');            // use your existing Paid button if the form already has one
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'paidBtn';
+    const anchor = $('#cloudUpdateBtn');
+    if (anchor) anchor.insertAdjacentElement('afterend', btn);
+    else toolbar.appendChild(btn);
+  }
+  btn.classList.add('paid');
+  btn.title = 'Mark this form as paid (violet PAID stamp)';
+  btn.addEventListener('click', () => {
+    setPaid(!isPaid());
+    save();                           // auto-save + makes "Update Record" detect the change
+  });
+  setPaid(isPaid());
+}
+
+
 // ===== Row and form buttons =====
 
 // Add a blank row (copy of the last row)
@@ -869,6 +923,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tagSharedFields();
     setupSuggestions();
     addSupabaseSaveButton();
+    addPaidButton();
     addSavedRecordsList();
   }
   $$('[data-shared]').forEach((e) => {
