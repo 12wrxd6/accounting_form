@@ -246,36 +246,66 @@ function save() {
   } catch (e) {}
 }
 
-// Restore saved rows in place so form-specific scripts keep their table references.
+// Text around a field (its label or table cell). Used to match fields when an old
+// saved record was made with a different version of the form.
+function fieldContext(control) {
+  const holder = control.closest('label') || control.closest('td,th');
+  if (!holder) return '';
+  const copy = holder.cloneNode(true);
+  $$('input,textarea,select', copy).forEach((c) => c.remove());
+  return copy.textContent.replace(/\s+/g, ' ').trim().slice(0, 60).toLowerCase();
+}
+
+function fillControl(control, savedControl) {
+  if (control.type === 'checkbox') control.checked = savedControl.hasAttribute('checked');
+  else control.value = savedControl.value;
+}
+
+let lastRestoreLoose = false;   // true when an older record was opened in a changed form layout
+
+// Restore saved data in place so form-specific scripts keep their table references.
+// Old records always open: matching fields are filled, anything that no longer exists is skipped.
 function restore(saved) {
   const sheet = $('.sheet');
   if (!sheet || typeof saved !== 'string') return false;
+  lastRestoreLoose = false;
 
   const savedSheet = document.createElement('div');
   savedSheet.innerHTML = saved;
 
+  // 1. Table rows
   const bodies = $$('tbody', sheet);
   const savedBodies = $$('tbody', savedSheet);
-  if (bodies.length !== savedBodies.length) return false;
-
-  const bodyControlCount = (list) => list.reduce(
-    (count, body) => count + $$('input,textarea', body).length, 0
-  );
-  const outsideControlCount = (root, list) =>
-    $$('input,textarea', root).length - bodyControlCount(list);
-  if (outsideControlCount(sheet, bodies) !== outsideControlCount(savedSheet, savedBodies)) return false;
-
-  bodies.forEach((body, i) => { body.innerHTML = savedBodies[i].innerHTML; });
-
-  const controls = $$('input,textarea', sheet);
-  const savedControls = $$('input,textarea', savedSheet);
-  if (controls.length !== savedControls.length) return false;
-  controls.forEach((control, i) => {
-    const savedControl = savedControls[i];
-    if (control.type === 'checkbox') control.checked = savedControl.hasAttribute('checked');
-    else control.value = savedControl.value;
+  if (bodies.length !== savedBodies.length) lastRestoreLoose = true;
+  const cellCount = (body) => (body.rows[0] ? body.rows[0].cells.length : 0);
+  bodies.forEach((body, i) => {
+    const savedBody = savedBodies[i];
+    if (savedBody && cellCount(savedBody) === cellCount(body)) body.innerHTML = savedBody.innerHTML;
+    else lastRestoreLoose = true;
   });
-  setPaid(!!$('.paid-stamp.show', savedSheet));   // restore the PAID stamp
+
+  // 2. Fields outside the tables (header, footer, signatures)
+  const outside = (root) => $$('input,textarea', root).filter((c) => !c.closest('tbody'));
+  const current = outside(sheet);
+  const old = outside(savedSheet);
+  if (current.length === old.length) {
+    current.forEach((control, i) => fillControl(control, old[i]));
+  } else {
+    lastRestoreLoose = true;
+    const pool = new Map();
+    old.forEach((control) => {
+      const key = fieldContext(control);
+      if (!pool.has(key)) pool.set(key, []);
+      pool.get(key).push(control);
+    });
+    current.forEach((control) => {
+      const list = pool.get(fieldContext(control));
+      if (list && list.length) fillControl(control, list.shift());
+    });
+  }
+
+  // 3. PAID stamp
+  setPaid(!!$('.paid-stamp.show', savedSheet));
   return true;
 }
 
@@ -299,6 +329,8 @@ function refreshForm() {
 function formStatus(message) {
   const status = $('#status');
   if (status) status.textContent = message;
+  const savedMsg = $('#savedMsg');
+  if (savedMsg) savedMsg.textContent = message;   // also show it next to the list
 }
 
 function errorText(error) {
@@ -456,6 +488,9 @@ function addRecordStyles() {
     .saved-records tr.clickable:hover { background: #eef6ee; }
     .saved-records tr.current { background: #fff4cc; }
     .saved-records tr.current td:first-child::before { content: "Editing: "; font-weight: 600; }
+    .saved-records .rec-msg { margin: 0 0 8px; font-size: 13px; color: #555; }
+    .saved-records td:last-child { white-space: nowrap; width: 1%; }
+    .saved-records td:last-child button { margin-left: 4px; }
   `;
   document.head.appendChild(style);
 }
@@ -470,6 +505,12 @@ function addSavedRecordsList() {
   const heading = document.createElement('h2');
   heading.textContent = 'Saved Records';
   section.appendChild(heading);
+
+  const msg = document.createElement('p');
+  msg.id = 'savedMsg';
+  msg.className = 'rec-msg';
+  msg.textContent = 'Click a row (or Open) to fill the form with that record.';
+  section.appendChild(msg);
 
   const search = document.createElement('input');
   search.type = 'search';
@@ -519,6 +560,14 @@ function renderSavedRecords(records) {
     row.insertCell().textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 
     const action = row.insertCell();
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.textContent = 'Open';
+    openBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openSavedRecord(record);
+    });
+    action.appendChild(openBtn);
     const del = document.createElement('button');
     del.type = 'button';
     del.textContent = 'Delete';
@@ -715,7 +764,8 @@ async function openSavedRecord(record) {
     cloudState = snapshot();
     learnSuggestions();
     setCurrent(record.id);
-    formStatus('Opened "' + record.record_name + '". Edit, then Update Record, or Save as New to make a copy.');
+    formStatus('Opened "' + record.record_name + '". Edit, then Update Record, or Save as New to make a copy.'
+      + (lastRestoreLoose ? ' (This record was saved with an older form layout, so a few fields may be blank.)' : ''));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
     formStatus('Unable to open saved record: ' + errorText(error));
@@ -918,6 +968,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const d = localStorage.getItem(KEY);
     if (d) {
       restored = restore(d);
+      if (!restored) expand();
     }
     else expand();
     tagSharedFields();
