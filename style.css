@@ -158,3 +158,10 @@ tr { page-break-inside: avoid; }
 @media print {
   .paid-stamp { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ===== TOOLBAR: isang linya lang ===== */
+.toolbar { flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 5px 8px; scrollbar-width: thin; }
+.toolbar a, .toolbar button { flex: 0 0 auto; white-space: nowrap; padding: 4px 8px; font-size: 12px; gap: 4px; }
+.toolbar .icon { width: 16px; height: 16px; flex-basis: 16px; }
+.toolbar .sp { flex: 0 0 0; }
+#status { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 11px; }
