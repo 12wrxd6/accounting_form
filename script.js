@@ -1,3 +1,15 @@
+// ===== Tab icon (favicon) =====
+// Uses logo.png (same folder as script.js) so every page shows the school logo in the browser tab.
+(function () {
+  const here = document.currentScript && document.currentScript.src;
+  if (!here || document.querySelector('link[rel~="icon"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/png';
+  link.href = new URL('logo.png', here).href;
+  document.head.appendChild(link);
+})();
+
 // ===== Helpers =====
 // $ = find one element, $$ = find all elements
 const $ = (s, r = document) => r.querySelector(s);
