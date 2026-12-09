@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -94,22 +93,57 @@
         </thead>
 
         <tbody id="ledgerRows" data-rows="25">
+
+            <!-- 06/01/2026 - Beginning Balance -->
             <tr>
-                <td><input type="date"></td>
-                <td><input></td>
-                <td><input></td>
-                <td>
-                    <input type="number" min="0" step="0.01"
-                           class="debit money r">
-                </td>
-                <td>
-                    <input type="number" min="0" step="0.01"
-                           class="credit money r">
-                </td>
-                <td>
-                    <input class="balance money r" readonly>
-                </td>
+                <td><input type="date" value="2026-06-01"></td>
+                <td><input value="Beginning Balance / Notice of Cash Allocation"></td>
+                <td><input value="JEV 26-06-0101"></td>
+                <td><input type="text" inputmode="decimal" class="debit money r" value="50,000.00"></td>
+                <td><input type="text" inputmode="decimal" class="credit money r" value="0.00"></td>
+                <td><input class="balance money r" readonly></td>
             </tr>
+
+            <!-- 06/01/2026 - Salary -->
+            <tr>
+                <td><input type="date" value="2026-06-01"></td>
+                <td><input value="CA, Salary of Project Staff for May 16-31, 2026"></td>
+                <td><input value="DV 26-06-0765"></td>
+                <td><input type="text" inputmode="decimal" class="debit money r" value="0.00"></td>
+                <td><input type="text" inputmode="decimal" class="credit money r" value="9,900.00"></td>
+                <td><input class="balance money r" readonly></td>
+            </tr>
+
+            <!-- 06/06/2026 - Office Supplies -->
+            <tr>
+                <td><input type="date" value="2026-06-06"></td>
+                <td><input value="Payment for Office Supplies (A4 Bond Paper)"></td>
+                <td><input value="DV 26-06-0770"></td>
+                <td><input type="text" inputmode="decimal" class="debit money r" value="0.00"></td>
+                <td><input type="text" inputmode="decimal" class="credit money r" value="3,400.00"></td>
+                <td><input class="balance money r" readonly></td>
+            </tr>
+
+            <!-- 06/08/2026 - Collection Deposit (DEBIT, not credit) -->
+            <tr>
+                <td><input type="date" value="2026-06-08"></td>
+                <td><input value="Collection Deposit / Fund Replenishment"></td>
+                <td><input value="JEV 26-06-0118"></td>
+                <td><input type="text" inputmode="decimal" class="debit money r" value="15,000.00"></td>
+                <td><input type="text" inputmode="decimal" class="credit money r" value="0.00"></td>
+                <td><input class="balance money r" readonly></td>
+            </tr>
+
+            <!-- 06/10/2026 - Electricity Bill -->
+            <tr>
+                <td><input type="date" value="2026-06-10"></td>
+                <td><input value="Payment of Campus Electricity Bill (May 2026)"></td>
+                <td><input value="DV 26-06-0782"></td>
+                <td><input type="text" inputmode="decimal" class="debit money r" value="0.00"></td>
+                <td><input type="text" inputmode="decimal" class="credit money r" value="12,500.00"></td>
+                <td><input class="balance money r" readonly></td>
+            </tr>
+
         </tbody>
 
         <tfoot>
@@ -141,6 +175,16 @@
     const table = document.getElementById("entries");
     const tbody = document.getElementById("ledgerRows");
 
+    // Tinatanggal ang comma bago gawing number ("50,000.00" -> 50000)
+    function toNum(value) {
+        const n = parseFloat(String(value == null ? "" : value).replace(/,/g, "").trim());
+        return Number.isFinite(n) ? Math.max(0, n) : 0;
+    }
+
+    function fmt(n) {
+        return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function calculateLedger() {
 
         let debitTotal = 0;
@@ -156,36 +200,28 @@
 
             if (!debitInput || !creditInput || !balanceInput) return;
 
-            const debit = Math.max(0, Number(debitInput.value) || 0);
-            const credit = Math.max(0, Number(creditInput.value) || 0);
-            hasEntry = hasEntry || debit !== 0 || credit !== 0;
+            const debit = toNum(debitInput.value);
+            const credit = toNum(creditInput.value);
+            const rowHasEntry = debit !== 0 || credit !== 0;
 
+            hasEntry = hasEntry || rowHasEntry;
             debitTotal += debit;
             creditTotal += credit;
-
             balance += debit - credit;
 
-            balanceInput.value = debit || credit ? balance.toFixed(2) : "";
+            balanceInput.value = rowHasEntry ? fmt(balance) : "";
         });
 
-        document.getElementById("totalDebit").value =
-            hasEntry ? debitTotal.toFixed(2) : "";
-
-        document.getElementById("totalCredit").value =
-            hasEntry ? creditTotal.toFixed(2) : "";
-
-        document.getElementById("finalBalance").value =
-            hasEntry ? balance.toFixed(2) : "";
+        document.getElementById("totalDebit").value = hasEntry ? fmt(debitTotal) : "";
+        document.getElementById("totalCredit").value = hasEntry ? fmt(creditTotal) : "";
+        document.getElementById("finalBalance").value = hasEntry ? fmt(balance) : "";
     }
 
     table.addEventListener("input", calculateLedger);
 
     // Recalculate after adding or removing rows.
     const observer = new MutationObserver(calculateLedger);
-
-    observer.observe(tbody, {
-        childList: true
-    });
+    observer.observe(tbody, { childList: true });
 
     calculateLedger();
 
