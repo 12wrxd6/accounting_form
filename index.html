@@ -127,6 +127,8 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
         <a data-page="stock-card"><span class="ic" data-lucide="Package"></span> Stock Card</a>
         <a data-page="subsidiary-ledger"><span class="ic" data-lucide="Rows3"></span> Subsidiary Ledger</a>
         <a data-page="supplies-ledger"><span class="ic" data-lucide="Archive"></span> Supplies Ledger</a>
+        <div class="grp">Tools</div>
+        <a data-page="recycle-bin"><span class="ic" data-lucide="Trash2"></span> Recycle Bin</a>
     </nav>
     <div class="side-foot"></div>
 </aside>
@@ -207,7 +209,8 @@ const PAGES = {
     'purchase-request':     { t: 'Purchase Request',     ap: 'Appendix 60', d: 'Request for supplies/items; auto-computes totals.', i: 'ClipboardList' },
     'stock-card':           { t: 'Stock Card',           ap: 'Appendix 58', d: 'Quantity record; running balance is automatic.', i: 'Package' },
     'subsidiary-ledger':    { t: 'Subsidiary Ledger',    ap: 'Appendix 6',  d: 'Ledger per payee/account with GL and SL codes.', i: 'Rows3' },
-    'supplies-ledger':      { t: 'Supplies Ledger',      ap: 'Appendix 57', d: 'Receipt, issue and balance with costs (moving average).', i: 'Archive' }
+    'supplies-ledger':      { t: 'Supplies Ledger',      ap: 'Appendix 57', d: 'Receipt, issue and balance with costs (moving average).', i: 'Archive' },
+    'recycle-bin':          { t: 'Recycle Bin',          ap: 'All forms',   d: 'Restore or permanently delete removed records.', i: 'Trash2' }
 };
 
 const home = document.getElementById('home');
