@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" class="checking">
 <head>
-    <link rel="icon" type="image/png" href="logo.png">
+<link rel="icon" type="image/png" href="logo.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b4a1f">
@@ -44,7 +44,8 @@ body { height: 100%; height: 100dvh; font-family: Arial, sans-serif; background:
 .burger:hover { background: #eef3ee; border-radius: 6px; }
 .topbar .sep { width: 1px; height: 28px; background: #bbb; }
 .topbar h1 { font-size: 22px; color: var(--green); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.logout { margin-left: auto; background: #fff; color: var(--green); border: 1px solid var(--green); border-radius: 6px; padding: 7px 16px; font-weight: bold; cursor: pointer; }
+.user-badge { margin-left: auto; font-size: 12px; color: #555; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logout { background: #fff; color: var(--green); border: 1px solid var(--green); border-radius: 6px; padding: 7px 16px; font-weight: bold; cursor: pointer; }
 .logout:hover { background: var(--green); color: #fff; }
 
 /* University name and logo in the top bar */
@@ -81,19 +82,16 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
 .backdrop { display: none; }
 
 @media (max-width: 800px) {
-    /* Menu becomes a slide-in drawer with a dark backdrop */
     .sidebar { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: min(var(--side), 85vw); box-shadow: 2px 0 12px rgba(0,0,0,.25); }
     body:not(.collapsed) .backdrop { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(0,0,0,.45); }
     .nav a { padding: 13px 14px; }
 
-    /* Compact top bar */
     .topbar { height: 52px; gap: 8px; padding: 0 10px; }
-    .topbar .sep { display: none; }
+    .topbar .sep, .user-badge { display: none; }
     .topbar h1 { font-size: 17px; }
     .burger { padding: 10px; }
-    .logout { padding: 8px 12px; font-size: 13px; }
+    .logout { margin-left: auto; padding: 8px 12px; font-size: 13px; }
 
-    /* Dashboard */
     #home { padding: 12px; }
     .hero-prompt { font-size: 13px; padding: 9px 12px; }
     .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
@@ -127,13 +125,10 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
         <a data-page="stock-card"><span class="ic" data-lucide="Package"></span> Stock Card</a>
         <a data-page="subsidiary-ledger"><span class="ic" data-lucide="Rows3"></span> Subsidiary Ledger</a>
         <a data-page="supplies-ledger"><span class="ic" data-lucide="Archive"></span> Supplies Ledger</a>
-        <div class="grp">Tools</div>
-        <a data-page="recycle-bin"><span class="ic" data-lucide="Trash2"></span> Recycle Bin</a>
     </nav>
     <div class="side-foot"></div>
 </aside>
 
-<!-- Dark area behind the menu on phones; tap it to close the menu -->
 <div class="backdrop" id="backdrop"></div>
 
 <!-- ===== RIGHT SIDE ===== -->
@@ -150,11 +145,11 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
                 <div class="tb-addr">Bunawan, Agusan del Sur</div>
             </div>
         </div>
+        <span class="user-badge" id="userBadge"></span>
         <button type="button" class="logout" id="logoutBtn">Logout</button>
     </header>
 
     <div class="content">
-        <!-- Dashboard / home -->
         <section id="home">
             <div class="hero">
                 <img class="hero-banner" src="adssu-campus-banner.png" alt="Agusan del Sur State University campus, seal, and contact information">
@@ -170,7 +165,6 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
             </div>
         </section>
 
-        <!-- The selected form opens here. -->
         <iframe id="view" title="Form"></iframe>
     </div>
 </div>
@@ -178,19 +172,38 @@ body.collapsed .sidebar { margin-left: calc(var(--side) * -1); box-shadow: none;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script>
-// Login is required to use the system.
 const toLogin = () => location.replace('login.html' + location.hash);
 if (typeof db === 'undefined') {
     toLogin();
 } else {
     db.auth.getSession().then(({ data }) => {
-        if (data.session) document.documentElement.classList.remove('checking');
-        else toLogin();
+        if (data.session) {
+            document.documentElement.classList.remove('checking');
+            const badge = document.getElementById('userBadge');
+            if (badge && data.session.user && data.session.user.email) {
+                badge.textContent = data.session.user.email;
+                badge.title = 'Signed in as ' + data.session.user.email;
+            }
+        } else {
+            toLogin();
+        }
     }, toLogin);
     db.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') toLogin(); });
 }
+
+async function flushOpenForm() {
+    const viewEl = document.getElementById('view');
+    if (!viewEl || viewEl.style.display === 'none' || !viewEl.contentWindow) return;
+    if (typeof viewEl.contentWindow.autoSaveNow === 'function') {
+        try {
+            await viewEl.contentWindow.autoSaveNow();
+        } catch (e) {}
+    }
+}
+
 document.getElementById('logoutBtn').onclick = async () => {
-    if (!confirm('Log out? If you have an unsaved report, click Cancel and save it first.')) return;
+    if (!confirm('Log out? Any changes in the open form will be auto-saved first.')) return;
+    await flushOpenForm();
     const { error } = await db.auth.signOut({ scope: 'local' });
     if (error) alert('Logout failed: ' + error.message);
     else toLogin();
@@ -198,7 +211,6 @@ document.getElementById('logoutBtn').onclick = async () => {
 </script>
 <script src="script.js"></script>
 <script>
-// Page configuration: t = title, ap = appendix, d = description, i = icon
 const PAGES = {
     'home':                 { t: 'Dashboard' },
     'disbursement-voucher': { t: 'Disbursement Voucher', ap: 'Appendix 32', d: 'Payment voucher with accounting entries and certifications.', i: 'Receipt' },
@@ -209,36 +221,45 @@ const PAGES = {
     'purchase-request':     { t: 'Purchase Request',     ap: 'Appendix 60', d: 'Request for supplies/items; auto-computes totals.', i: 'ClipboardList' },
     'stock-card':           { t: 'Stock Card',           ap: 'Appendix 58', d: 'Quantity record; running balance is automatic.', i: 'Package' },
     'subsidiary-ledger':    { t: 'Subsidiary Ledger',    ap: 'Appendix 6',  d: 'Ledger per payee/account with GL and SL codes.', i: 'Rows3' },
-    'supplies-ledger':      { t: 'Supplies Ledger',      ap: 'Appendix 57', d: 'Receipt, issue and balance with costs (moving average).', i: 'Archive' },
-    'recycle-bin':          { t: 'Recycle Bin',          ap: 'All forms',   d: 'Restore or permanently delete removed records.', i: 'Trash2' }
+    'supplies-ledger':      { t: 'Supplies Ledger',      ap: 'Appendix 57', d: 'Receipt, issue and balance with costs (moving average).', i: 'Archive' }
 };
 
 const home = document.getElementById('home');
 const view = document.getElementById('view');
+let currentPage = '';
+let navigating = false;
 
-// Build dashboard shortcut cards
 document.getElementById('cards').innerHTML = Object.entries(PAGES)
     .filter(([k]) => k !== 'home')
     .map(([k, p]) => `<a class="card" data-page="${k}"><div class="ic">${lucideIcon(p.i)}</div>
         <span class="ap">${p.ap}</span><b>${p.t}</b><small>${p.d}</small></a>`).join('');
 renderLucideIcons(document);
 
-// Navigate to a page
-function go(page) {
+async function go(page) {
     if (!PAGES[page]) page = 'home';
-    document.getElementById('pageTitle').textContent = PAGES[page].t;
-    document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === page));
-    if (page === 'home') {
-        view.style.display = 'none';
-        view.removeAttribute('src');
-        home.style.display = 'block';
-    } else {
-        home.style.display = 'none';
-        view.style.display = 'block';
-        view.src = 'forms/' + page + '.html';
+    if (navigating) return;
+    navigating = true;
+    try {
+        if (currentPage && currentPage !== page) {
+            await flushOpenForm();
+        }
+        currentPage = page;
+        document.getElementById('pageTitle').textContent = PAGES[page].t;
+        document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === page));
+        if (page === 'home') {
+            view.style.display = 'none';
+            view.removeAttribute('src');
+            home.style.display = 'block';
+        } else {
+            home.style.display = 'none';
+            view.style.display = 'block';
+            view.src = 'forms/' + page + '.html';
+        }
+        if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
+        if (window.innerWidth <= 800) document.body.classList.add('collapsed');
+    } finally {
+        navigating = false;
     }
-    if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
-    if (window.innerWidth <= 800) document.body.classList.add('collapsed');
 }
 
 document.addEventListener('click', e => {
@@ -246,7 +267,6 @@ document.addEventListener('click', e => {
     if (a) go(a.dataset.page);
 });
 
-// Tap the dark area to close the menu (phones)
 document.getElementById('backdrop').addEventListener('click', () => document.body.classList.add('collapsed'));
 
 document.addEventListener('keydown', e => {
@@ -258,7 +278,6 @@ document.addEventListener('keydown', e => {
     formWindow.printForm();
 });
 
-// Date and time
 function tick() {
     document.getElementById('clock').textContent =
         new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) +
@@ -266,7 +285,6 @@ function tick() {
 }
 tick(); setInterval(tick, 30000);
 
-// Open the page from the URL hash so refresh returns to the same form.
 if (window.innerWidth <= 800) document.body.classList.add('collapsed');
 go(location.hash.slice(1) || 'home');
 </script>
