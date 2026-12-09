@@ -45,11 +45,22 @@ function renderLucideIcons(root = document) {
   });
 }
 
-// Convert text like "1,234.50" to a number (blank = 0)
-const num = (v) => parseFloat(String(v || '').replace(/,/g, '')) || 0;
+function parseMoney(str) {
+  const value = String(str == null ? '' : str).replace(/,/g, '').trim();
+  if (!value) return 0;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
 
-// Format a number as 1,234.50
-const fmt = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function formatMoney(n) {
+  const value = typeof n === 'string' ? parseMoney(n) : Number(n);
+  return Number.isFinite(value)
+    ? value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : '0.00';
+}
+
+const num = parseMoney;
+const fmt = formatMoney;
 
 // Set the value of an element (only if it exists)
 // Number inputs cannot hold commas (1,000.00), so the commas are removed for them
@@ -243,7 +254,12 @@ function snapshot() {
   $$('input,textarea', s).forEach((e) => {
     if (e.type === 'checkbox') e.toggleAttribute('checked', e.checked);
     else if (e.tagName === 'TEXTAREA') e.textContent = e.value;
-    else e.setAttribute('value', e.value);
+    else {
+      const value = e.classList.contains('money') && e.value.trim()
+        ? String(parseMoney(e.value))
+        : e.value;
+      e.setAttribute('value', value);
+    }
   });
   return s.innerHTML;
 }
@@ -327,6 +343,7 @@ function formHasValues() {
 
 function refreshForm() {
   const sheet = $('.sheet');
+  formatMoneyFields(sheet);
   recalc();
   $$('tbody', sheet).forEach((body) => {
     const control = $('input,textarea', body);
@@ -492,6 +509,9 @@ function learnSuggestions() {
 
 
 // ===== Saved Records (Supabase) =====
+const TRASH_DAYS = 30;          // auto-delete from Recycle Bin after 30 days
+let trashRecords = [];          // list shown in the Recycle Bin
+
 function addRecordStyles() {
   const style = document.createElement('style');
   style.textContent = `
@@ -540,6 +560,7 @@ function addSavedRecordsList() {
   section.appendChild(table);
   $('.sheet').insertAdjacentElement('afterend', section);
   renderSavedRecords([]);
+  addRecycleBin();
 }
 
 function renderSavedRecords(records) {
@@ -624,6 +645,7 @@ async function loadSavedRecords(userId) {
     .select('id, record_name, created_at')
     .eq('user_id', userId)
     .eq('form_key', FORM_KEY)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw error;
@@ -634,6 +656,7 @@ async function loadSavedRecords(userId) {
     refreshButtons();
   }
   renderSavedRecords(data);
+  await loadTrash(userId);
   return data.length;
 }
 
@@ -707,6 +730,7 @@ async function updateSupabaseRecord(button) {
       .eq('id', currentRecordId)
       .eq('user_id', session.user.id)
       .eq('form_key', FORM_KEY)
+      .is('deleted_at', null)
       .select('id');
     if (error) throw error;
     if (!data || !data.length) {
@@ -728,8 +752,138 @@ async function updateSupabaseRecord(button) {
   }
 }
 
+// Soft delete: move the record to the Recycle Bin
 async function deleteSavedRecord(record, button) {
-  if (!confirm('Delete "' + (record.record_name || 'this record') + '"? This cannot be undone.')) return;
+  if (!confirm('Move "' + (record.record_name || 'this record') + '" to the Recycle Bin?')) return;
+  button.disabled = true;
+  try {
+    const session = await requireSession();
+    const { error } = await db.from('form_saves')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', record.id)
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY);
+    if (error) throw error;
+    if (record.id === currentRecordId) setCurrent(null);
+    await loadSavedRecords(session.user.id);
+    formStatus('Moved "' + record.record_name + '" to the Recycle Bin.');
+  } catch (error) {
+    formStatus('Unable to delete: ' + errorText(error));
+    button.disabled = false;
+  }
+}
+
+
+// ===== Recycle Bin =====
+async function loadTrash(userId) {
+  try {
+    // Permanently remove items older than TRASH_DAYS
+    const cutoff = new Date(Date.now() - TRASH_DAYS * 86400000).toISOString();
+    await db.from('form_saves').delete()
+      .eq('user_id', userId).eq('form_key', FORM_KEY).lt('deleted_at', cutoff);
+
+    const { data, error } = await db.from('form_saves')
+      .select('id, record_name, deleted_at')
+      .eq('user_id', userId)
+      .eq('form_key', FORM_KEY)
+      .not('deleted_at', 'is', null)
+      .order('deleted_at', { ascending: false });
+    if (error) throw error;
+    trashRecords = data;
+  } catch (e) {
+    trashRecords = [];
+  }
+  renderTrash();
+}
+
+function addRecycleBin() {
+  const records = $('#savedRecords');
+  if (!records) return;
+
+  // Button beside the "Saved Records" heading
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'trashToggle';
+  btn.style.cssText = 'float:right;';
+  btn.addEventListener('click', () => {
+    const panel = $('#recycleBin');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  });
+  records.insertBefore(btn, records.firstChild);
+
+  // Recycle Bin panel
+  const panel = document.createElement('section');
+  panel.id = 'recycleBin';
+  panel.className = 'saved-records no-print';
+  panel.style.display = 'none';
+  panel.innerHTML =
+    '<h2>Recycle Bin</h2>' +
+    '<p class="rec-msg">Deleted records stay here for ' + TRASH_DAYS + ' days, then are removed permanently.</p>' +
+    '<button type="button" id="emptyTrashBtn" style="margin-bottom:8px;">Empty Recycle Bin</button>' +
+    '<table><thead><tr><th>Name</th><th>Date Deleted</th><th></th></tr></thead>' +
+    '<tbody id="trashList"></tbody></table>';
+  records.insertAdjacentElement('afterend', panel);
+  $('#emptyTrashBtn').addEventListener('click', (e) => emptyTrash(e.target));
+  renderTrash();
+}
+
+function renderTrash() {
+  const toggle = $('#trashToggle');
+  if (toggle) toggle.textContent = 'Recycle Bin (' + trashRecords.length + ')';
+  const empty = $('#emptyTrashBtn');
+  if (empty) empty.disabled = !trashRecords.length;
+  const list = $('#trashList');
+  if (!list) return;
+  list.replaceChildren();
+
+  if (!trashRecords.length) {
+    const cell = list.insertRow().insertCell();
+    cell.colSpan = 3;
+    cell.textContent = 'Recycle Bin is empty.';
+    return;
+  }
+
+  trashRecords.forEach((record) => {
+    const row = list.insertRow();
+    row.insertCell().textContent = record.record_name || document.title;
+    const d = new Date(record.deleted_at);
+    row.insertCell().textContent = Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
+
+    const action = row.insertCell();
+    const restoreBtn = document.createElement('button');
+    restoreBtn.type = 'button';
+    restoreBtn.textContent = 'Restore';
+    restoreBtn.addEventListener('click', () => restoreRecord(record, restoreBtn));
+    action.appendChild(restoreBtn);
+
+    const purgeBtn = document.createElement('button');
+    purgeBtn.type = 'button';
+    purgeBtn.textContent = 'Delete Permanently';
+    purgeBtn.addEventListener('click', () => purgeRecord(record, purgeBtn));
+    action.appendChild(purgeBtn);
+  });
+}
+
+async function restoreRecord(record, button) {
+  button.disabled = true;
+  try {
+    const session = await requireSession();
+    const { error } = await db.from('form_saves')
+      .update({ deleted_at: null })
+      .eq('id', record.id)
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY);
+    if (error) throw error;
+    await loadSavedRecords(session.user.id);
+    formStatus('Restored "' + record.record_name + '".');
+  } catch (error) {
+    formStatus('Unable to restore: ' + errorText(error));
+    button.disabled = false;
+  }
+}
+
+async function purgeRecord(record, button) {
+  if (!confirm('Permanently delete "' + (record.record_name || 'this record') + '"? This cannot be undone.')) return;
   button.disabled = true;
   try {
     const session = await requireSession();
@@ -737,16 +891,37 @@ async function deleteSavedRecord(record, button) {
       .delete()
       .eq('id', record.id)
       .eq('user_id', session.user.id)
-      .eq('form_key', FORM_KEY);
+      .eq('form_key', FORM_KEY)
+      .not('deleted_at', 'is', null);
     if (error) throw error;
-    if (record.id === currentRecordId) setCurrent(null);
-    await loadSavedRecords(session.user.id);
-    formStatus('Deleted "' + record.record_name + '".');
+    await loadTrash(session.user.id);
+    formStatus('Permanently deleted "' + record.record_name + '".');
   } catch (error) {
-    formStatus('Unable to delete: ' + errorText(error));
+    formStatus('Unable to delete permanently: ' + errorText(error));
     button.disabled = false;
   }
 }
+
+async function emptyTrash(button) {
+  if (!trashRecords.length) return;
+  if (!confirm('Permanently delete all ' + trashRecords.length + ' item(s) in the Recycle Bin? This cannot be undone.')) return;
+  button.disabled = true;
+  try {
+    const session = await requireSession();
+    const { error } = await db.from('form_saves')
+      .delete()
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY)
+      .not('deleted_at', 'is', null);
+    if (error) throw error;
+    await loadTrash(session.user.id);
+    formStatus('Recycle Bin emptied.');
+  } catch (error) {
+    formStatus('Unable to empty Recycle Bin: ' + errorText(error));
+    button.disabled = false;
+  }
+}
+
 
 async function openSavedRecord(record) {
   if (opening) return;
@@ -970,6 +1145,15 @@ function expand() {
   });
 }
 
+function formatMoneyFields(root = document) {
+  $$('input.money', root).forEach((input) => {
+    if (input.type === 'number') {
+      input.type = 'text';
+      input.inputMode = 'decimal';
+    }
+    if (input.value.trim() !== '') input.value = formatMoney(input.value);
+  });
+}
 
 // ===== Start-up =====
 // Restore saved data, fill the shared fields, then compute
@@ -983,6 +1167,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!restored) expand();
     }
     else expand();
+    formatMoneyFields($('.sheet'));
     tagSharedFields();
     setupSuggestions();
     addSupabaseSaveButton();
@@ -1036,11 +1221,21 @@ if (window.self !== window.top) {
   });
 }
 
-// Format money fields (1,234.50) when the user leaves the cell
+document.addEventListener('focusin', (e) => {
+  const input = e.target;
+  if (!input.classList || !input.classList.contains('money') || input.readOnly) return;
+  if (input.type === 'number') {
+    input.type = 'text';
+    input.inputMode = 'decimal';
+  }
+  input.value = input.value.replace(/,/g, '');
+});
+
+// Format money fields when the user leaves the cell.
 document.addEventListener('focusout', (e) => {
-  const t = e.target;
-  if (t.type !== 'number' && t.classList && t.classList.contains('money') && !t.readOnly && t.value.trim() !== '') {
-    t.value = fmt(num(t.value));
+  const input = e.target;
+  if (input.classList && input.classList.contains('money') && !input.readOnly) {
+    input.value = formatMoney(input.value);
     recalc();
     save();
   }
