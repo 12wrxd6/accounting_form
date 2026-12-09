@@ -1,42 +1,71 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="icon" type="image/png" href="logo.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Login - Accounting Forms</title>
-    <link rel="icon" type="image/png" href="logo.png">
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; font-family: Arial, sans-serif; background: #0b4a1f url('adssu-campus-banner.png') center / cover; }
-form { width: 100%; max-width: 360px; background: #fff; border-radius: 14px; border-top: 5px solid #d9a016; padding: 26px; box-shadow: 0 8px 30px rgba(0,0,0,.35); text-align: center; }
+form { width: 100%; max-width: 380px; background: #fff; border-radius: 14px; border-top: 5px solid #d9a016; padding: 26px; box-shadow: 0 8px 30px rgba(0,0,0,.35); text-align: center; }
 img { width: 90px; height: 90px; object-fit: contain; }
 h1 { font-size: 16px; color: #0b4a1f; margin: 8px 0 2px; text-transform: uppercase; }
-p { margin: 0 0 14px; font-size: 13px; color: #555; }
+p.sub { margin: 0 0 14px; font-size: 13px; color: #555; }
+.tabs { display: flex; gap: 6px; margin-bottom: 14px; background: #eef3ee; padding: 4px; border-radius: 8px; }
+.tabs button { flex: 1; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: #0b4a1f; font-weight: bold; font-size: 13px; cursor: pointer; }
+.tabs button.active { background: #0b4a1f; color: #fff; }
 label { display: block; text-align: left; font-size: 13px; margin-bottom: 10px; }
 input { width: 100%; margin-top: 4px; padding: 10px; border: 1px solid #999; border-radius: 6px; font: inherit; }
-button { width: 100%; padding: 11px; border: 0; border-radius: 6px; background: #0b4a1f; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
-button:disabled { opacity: .6; }
-#msg { color: #b00; margin: 12px 0 0; }
+button.submit-btn { width: 100%; padding: 11px; border: 0; border-radius: 6px; background: #0b4a1f; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; margin-top: 4px; }
+button.submit-btn:disabled { opacity: .6; cursor: not-allowed; }
+#msg { color: #b00; margin: 12px 0 0; font-size: 13px; min-height: 18px; }
+#msg.ok { color: #0b4a1f; font-weight: bold; }
+.hidden { display: none; }
 </style>
 </head>
 <body>
 <form id="loginForm">
     <img src="logo.png" alt="ADSSU Logo" onerror="this.style.display='none'">
     <h1>Agusan del Sur State University</h1>
-    <p>Accounting Forms</p>
+    <p class="sub">Accounting Forms</p>
+
+    <div class="tabs">
+        <button type="button" id="tabLogin" class="active">Login</button>
+        <button type="button" id="tabSignup">Create Account</button>
+    </div>
+
     <label>Email<input type="email" id="email" required autocomplete="username"></label>
-    <label>Password<input type="password" id="password" required autocomplete="current-password"></label>
-    <button type="submit" id="loginBtn">Login</button>
+    <label>Password<input type="password" id="password" required minlength="6" autocomplete="current-password"></label>
+    <label id="confirmWrap" class="hidden">Confirm Password<input type="password" id="confirmPassword" minlength="6" autocomplete="new-password"></label>
+
+    <button type="submit" id="loginBtn" class="submit-btn">Login</button>
     <p id="msg" role="status"></p>
 </form>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
 const enter = () => location.replace('index.html' + location.hash);
 const offline = 'Unable to connect. Check your internet connection, then refresh the page.';
+let mode = 'login';
+
+function setMode(nextMode) {
+    mode = nextMode;
+    el('tabLogin').classList.toggle('active', mode === 'login');
+    el('tabSignup').classList.toggle('active', mode === 'signup');
+    el('confirmWrap').classList.toggle('hidden', mode === 'login');
+    el('confirmPassword').required = mode === 'signup';
+    el('password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    el('loginBtn').textContent = mode === 'login' ? 'Login' : 'Create Account';
+    el('msg').className = '';
+    el('msg').textContent = '';
+}
+
+el('tabLogin').addEventListener('click', () => setMode('login'));
+el('tabSignup').addEventListener('click', () => setMode('signup'));
 
 if (typeof db === 'undefined') {
     el('msg').textContent = offline;
@@ -47,12 +76,37 @@ if (typeof db === 'undefined') {
 
 el('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const email = el('email').value.trim();
+    const password = el('password').value;
+
+    el('msg').className = '';
+    if (mode === 'signup' && password !== el('confirmPassword').value) {
+        el('msg').textContent = 'Passwords do not match.';
+        return;
+    }
+
     el('loginBtn').disabled = true;
-    el('msg').textContent = 'Logging in...';
+    el('msg').textContent = mode === 'login' ? 'Logging in...' : 'Creating account...';
+
     try {
-        const { error } = await db.auth.signInWithPassword({ email: el('email').value.trim(), password: el('password').value });
-        if (!error) return enter();
-        el('msg').textContent = 'Login failed: ' + error.message;
+        if (mode === 'login') {
+            const { error } = await db.auth.signInWithPassword({ email, password });
+            if (!error) return enter();
+            el('msg').textContent = 'Login failed: ' + error.message;
+        } else {
+            const { data, error } = await db.auth.signUp({ email, password });
+            if (error) {
+                el('msg').textContent = 'Sign up failed: ' + error.message;
+            } else if (data.session) {
+                return enter();
+            } else {
+                el('msg').className = 'ok';
+                el('msg').textContent = 'Account created! Please check your email to confirm, or ask admin to confirm it in Supabase, then log in.';
+                setMode('login');
+                el('msg').className = 'ok';
+                el('msg').textContent = 'Account created! Confirm email (if required), then log in.';
+            }
+        }
     } catch (err) {
         el('msg').textContent = offline;
     }
