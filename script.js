@@ -1,5 +1,4 @@
 // ===== Tab icon (favicon) =====
-// Uses logo.png (same folder as script.js) so every page shows the school logo in the browser tab.
 (function () {
   const here = document.currentScript && document.currentScript.src;
   if (!here || document.querySelector('link[rel~="icon"]')) return;
@@ -11,7 +10,6 @@
 })();
 
 // ===== Helpers =====
-// $ = find one element, $$ = find all elements
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -62,21 +60,16 @@ function formatMoney(n) {
 const num = parseMoney;
 const fmt = formatMoney;
 
-// Set the value of an element (only if it exists)
-// Number inputs cannot hold commas (1,000.00), so the commas are removed for them
 const set = (e, v) => {
   if (!e) return;
   e.value = (e.type === 'number' && typeof v === 'string') ? v.replace(/,/g, '') : v;
 };
 
-
 // ===== Amount in words =====
-// Example: 1500.50 -> One Thousand Five Hundred Pesos and Fifty Centavos Only
 const U = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
   'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const T = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
-// Words for a number from 1 to 999
 function chunk(h) {
   let s = '';
   if (h >= 100) {
@@ -89,7 +82,6 @@ function chunk(h) {
   return s;
 }
 
-// Words for a whole number (thousand, million, billion, ...)
 function conv(n) {
   const B = ['', ' Thousand', ' Million', ' Billion', ' Trillion'];
   let o = '', i = 0;
@@ -102,7 +94,6 @@ function conv(n) {
   return o || 'Zero';
 }
 
-// Full peso-and-centavo wording
 function words(n) {
   n = Math.round(n * 100) / 100;
   const p = Math.floor(n), c = Math.round((n - p) * 100);
@@ -112,13 +103,8 @@ function words(n) {
   return s + ' Only';
 }
 
-
 // ===== Auto-computation =====
-// One function per form type (chosen by <table data-calc="...">)
 const calc = {
-
-  // Purchase Request / Purchase Order:
-  // Amount = Quantity x Unit Cost, then the grand total and the total in words
   items(t) {
     let g = 0;
     let hasAmount = false;
@@ -133,7 +119,6 @@ const calc = {
     set($('.words', t), words(g));
   },
 
-  // Sum of the Amount column (Disbursement Voucher, Liquidation Report)
   sum(t) {
     let s = 0;
     let hasAmount = false;
@@ -145,8 +130,6 @@ const calc = {
     set($('.words', t) || $('.words'), words(s));
   },
 
-  // General / Subsidiary Ledger:
-  // running balance = previous balance + debit - credit
   ledger(t) {
     let b = 0, d = 0, c = 0;
     let hasEntry = false;
@@ -162,7 +145,6 @@ const calc = {
     set($('.tc', t), hasEntry ? fmt(c) : '');
   },
 
-  // Stock Card: balance = previous balance + receipt - issue
   stock(t) {
     let b = 0;
     $$('tbody tr', t).forEach((r) => {
@@ -172,7 +154,6 @@ const calc = {
     });
   },
 
-  // Supplies Ledger Card: receipt, issue and balance with costs (moving average)
   supply(t) {
     let bq = 0, bt = 0, bc = 0;
     $$('tbody tr', t).forEach((r) => {
@@ -181,8 +162,8 @@ const calc = {
       const iq = num($('.iq', r).value);
       const ie = $('.ic', r);
       let ic = num(ie.value);
-      ie.placeholder = iq && bc ? fmt(bc) : '';  // suggested issue cost
-      if (!ic) ic = bc;                           // use the average cost if blank
+      ie.placeholder = iq && bc ? fmt(bc) : '';
+      if (!ic) ic = bc;
       const rt = rq * rc, it = iq * ic;
       bq += rq - iq;
       bt += rt - it;
@@ -196,8 +177,6 @@ const calc = {
     });
   },
 
-  // Journal Entry Voucher / accounting entries:
-  // total debit, total credit and a balance check message
   jev(t) {
     let d = 0, c = 0;
     let hasEntry = false;
@@ -217,7 +196,6 @@ const calc = {
     }
   },
 
-  // Liquidation Report: total spent, refund and amount to be reimbursed
   liq(t) {
     let s = 0;
     $$('tbody .amt', t).forEach((e) => (s += num(e.value)));
@@ -229,24 +207,37 @@ const calc = {
   },
 };
 
-// Recompute every table on the page
 function recalc() {
   $$('table[data-calc]').forEach((t) => calc[t.dataset.calc] && calc[t.dataset.calc](t));
 }
 
-
-// ===== Auto-save (stored in this browser only, one key per form) =====
-const KEY = 'ngas:' + location.pathname.split('/').pop();
+// ===== Storage Keys (Multi-User Scoped) =====
 const FORM_KEY = location.pathname.split('/').pop();
-const REC_KEY = 'ngas:rec:' + FORM_KEY;      // remembers which saved record is open
+let currentUserId = null;
 
-// State of the saved-records feature
-let currentRecordId = Number(localStorage.getItem(REC_KEY)) || null; // record being edited (for Update)
-let cloudState = null;          // form snapshot at the last save / open (used for the unsaved-changes warning)
+function draftKey() {
+  return currentUserId ? `ngas:${currentUserId}:${FORM_KEY}` : `ngas:${FORM_KEY}`;
+}
+function recKey() {
+  return currentUserId ? `ngas:rec:${currentUserId}:${FORM_KEY}` : `ngas:rec:${FORM_KEY}`;
+}
+function sharedKey(k) {
+  return currentUserId ? `shared:${currentUserId}:${k}` : `shared:${k}`;
+}
+
+let currentRecordId = Number(localStorage.getItem(recKey())) || null;
+let cloudState = null;
 let loggedIn = false;
-let allRecords = [];            // list shown in Saved Records
+let allRecords = [];
 let skipUnloadWarning = false;
 let opening = false;
+let autoSaveTimer = null;
+let cloudQueue = Promise.resolve();
+
+function queueCloudTask(fn) {
+  cloudQueue = cloudQueue.then(fn, fn);
+  return cloudQueue;
+}
 
 // Copy typed values into the HTML so they can be saved
 function snapshot() {
@@ -264,18 +255,15 @@ function snapshot() {
   return s.innerHTML;
 }
 
-// Save the current form
 function save() {
   if (!$('.sheet')) return;
   try {
-    localStorage.setItem(KEY, snapshot());
+    localStorage.setItem(draftKey(), snapshot());
     const s = $('#status');
-    if (s) s.textContent = 'Auto-saved in this browser at ' + new Date().toLocaleTimeString();
+    if (s) s.textContent = 'Auto-saved in browser at ' + new Date().toLocaleTimeString();
   } catch (e) {}
 }
 
-// Text around a field (its label or table cell). Used to match fields when an old
-// saved record was made with a different version of the form.
 function fieldContext(control) {
   const holder = control.closest('label') || control.closest('td,th');
   if (!holder) return '';
@@ -289,10 +277,8 @@ function fillControl(control, savedControl) {
   else control.value = savedControl.value;
 }
 
-let lastRestoreLoose = false;   // true when an older record was opened in a changed form layout
+let lastRestoreLoose = false;
 
-// Restore saved data in place so form-specific scripts keep their table references.
-// Old records always open: matching fields are filled, anything that no longer exists is skipped.
 function restore(saved) {
   const sheet = $('.sheet');
   if (!sheet || typeof saved !== 'string') return false;
@@ -301,7 +287,6 @@ function restore(saved) {
   const savedSheet = document.createElement('div');
   savedSheet.innerHTML = saved;
 
-  // 1. Table rows
   const bodies = $$('tbody', sheet);
   const savedBodies = $$('tbody', savedSheet);
   if (bodies.length !== savedBodies.length) lastRestoreLoose = true;
@@ -312,7 +297,6 @@ function restore(saved) {
     else lastRestoreLoose = true;
   });
 
-  // 2. Fields outside the tables (header, footer, signatures)
   const outside = (root) => $$('input,textarea', root).filter((c) => !c.closest('tbody'));
   const current = outside(sheet);
   const old = outside(savedSheet);
@@ -332,13 +316,21 @@ function restore(saved) {
     });
   }
 
-  // 3. PAID stamp
   setPaid(!!$('.paid-stamp.show', savedSheet));
   return true;
 }
 
+// Check if form has user-entered values (ignoring auto-shared Entity/Fund unless non-shared fields are filled, or any table row has data)
 function formHasValues() {
-  return $$('input,textarea', $('.sheet')).some((control) => control.value.trim() !== '');
+  const sheet = $('.sheet');
+  if (!sheet) return false;
+  const controls = $$('input,textarea', sheet);
+  const hasSpecific = controls.some((c) => {
+    if (c.readOnly || c.dataset.shared) return false;
+    if (c.type === 'checkbox') return c.checked;
+    return c.value.trim() !== '';
+  });
+  return hasSpecific || isPaid();
 }
 
 function refreshForm() {
@@ -359,14 +351,13 @@ function formStatus(message) {
   const status = $('#status');
   if (status) status.textContent = message;
   const savedMsg = $('#savedMsg');
-  if (savedMsg) savedMsg.textContent = message;   // also show it next to the list
+  if (savedMsg) savedMsg.textContent = message;
 }
 
 function errorText(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-// True when the form differs from the last version saved to / opened from Supabase
 function isDirty() {
   try {
     return $('.sheet') && cloudState !== null && snapshot() !== cloudState;
@@ -374,7 +365,6 @@ function isDirty() {
     return false;
   }
 }
-
 
 // ===== Record names =====
 const RECORD_NAME_LABELS = {
@@ -426,10 +416,7 @@ function recordName() {
   return parts.slice(0, 2).join(' | ') || document.title.replace(/\s+-\s+.*/, '');
 }
 
-
-// ===== Shared fields (type once, fills every form) =====
-// Entity Name and Fund Cluster already use data-shared in the HTML.
-// These are added automatically by label. Payee is NOT shared because it changes with every voucher.
+// ===== Shared fields =====
 const AUTO_SHARED = {
   office: /Office\s*\/\s*Section/i,
   rcc: /Responsibility Center Code/i,
@@ -446,8 +433,7 @@ function tagSharedFields() {
   });
 }
 
-
-// ===== Suggestions (remembers what you typed before) =====
+// ===== Suggestions =====
 const SUGGEST_FIELDS = {
   payee: /Payee/i,
   supplier: /Supplier/i,
@@ -507,11 +493,7 @@ function learnSuggestions() {
   suggestTargets().forEach(({ control, key }) => addSuggestion(key, control.value));
 }
 
-
-// ===== Saved Records (Supabase) =====
-const TRASH_DAYS = 30;          // auto-delete from Recycle Bin after 30 days
-let trashRecords = [];          // list shown in the Recycle Bin
-
+// ===== Saved Records UI & Modals (Details + Confirm Delete) =====
 function addRecordStyles() {
   const style = document.createElement('style');
   style.textContent = `
@@ -519,12 +501,206 @@ function addRecordStyles() {
     .saved-records tr.clickable { cursor: pointer; }
     .saved-records tr.clickable:hover { background: #eef6ee; }
     .saved-records tr.current { background: #fff4cc; }
-    .saved-records tr.current td:first-child::before { content: "Editing: "; font-weight: 600; }
+    .saved-records tr.current td:first-child::before { content: "Editing: "; font-weight: 600; color: #0b4a1f; }
     .saved-records .rec-msg { margin: 0 0 8px; font-size: 13px; color: #555; }
     .saved-records td:last-child { white-space: nowrap; width: 1%; }
-    .saved-records td:last-child button { margin-left: 4px; }
+    .saved-records td:last-child button { margin-left: 4px; cursor: pointer; }
+    .btn-del { background: #fff; color: #b00; border: 1px solid #b00; border-radius: 4px; padding: 4px 8px; }
+    .btn-del:hover { background: #b00; color: #fff; }
+    .btn-det { background: #eef3ee; color: #0b4a1f; border: 1px solid #0b4a1f; border-radius: 4px; padding: 4px 8px; }
+    .btn-det:hover { background: #0b4a1f; color: #fff; }
+
+    /* Modal for Details & Delete Confirmation */
+    .rec-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+    .rec-modal-backdrop.open { display: flex; }
+    .rec-modal { background: #fff; border-radius: 10px; border-top: 4px solid #0b4a1f; max-width: 520px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.3); overflow: hidden; font-family: Arial, sans-serif; }
+    .rec-modal.danger { border-top-color: #b00; }
+    .rec-modal-head { padding: 14px 18px; border-bottom: 1px solid #e3e3e3; display: flex; align-items: center; justify-content: space-between; }
+    .rec-modal-head h3 { margin: 0; font-size: 16px; color: #0b4a1f; }
+    .rec-modal.danger .rec-modal-head h3 { color: #b00; }
+    .rec-modal-close { background: none; border: 0; font-size: 20px; cursor: pointer; color: #666; line-height: 1; }
+    .rec-modal-body { padding: 16px 18px; overflow-y: auto; font-size: 13.5px; color: #222; line-height: 1.5; }
+    .rec-detail-grid { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .rec-detail-grid th, .rec-detail-grid td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: top; }
+    .rec-detail-grid th { width: 38%; color: #555; font-weight: 600; }
+    .rec-badge-paid { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; background: #f3e8ff; color: #6b21a8; border: 1px solid #a855f7; }
+    .rec-badge-unpaid { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; background: #f3f4f6; color: #4b5563; }
+    .rec-modal-foot { padding: 12px 18px; border-top: 1px solid #e3e3e3; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; background: #fafafa; }
+    .rec-modal-foot button { padding: 7px 14px; border-radius: 6px; border: 1px solid #ccc; background: #fff; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .rec-modal-foot button.pri { background: #0b4a1f; border-color: #0b4a1f; color: #fff; }
+    .rec-modal-foot button.danger { background: #b00; border-color: #b00; color: #fff; }
+    .toolbar button.new-btn { background: #fbf6e8; border: 1px solid #d9a016; color: #7a5700; font-weight: bold; }
+    .toolbar button.pdf-btn { background: #0b4a1f; border: 1px solid #0b4a1f; color: #fff; font-weight: bold; }
+    @media print { .rec-modal-backdrop { display: none !important; } }
   `;
   document.head.appendChild(style);
+}
+
+function ensureModal() {
+  let backdrop = $('#recModalBackdrop');
+  if (backdrop) return backdrop;
+  backdrop = document.createElement('div');
+  backdrop.id = 'recModalBackdrop';
+  backdrop.className = 'rec-modal-backdrop no-print';
+  backdrop.innerHTML = `
+    <div class="rec-modal" id="recModalBox" role="dialog" aria-modal="true">
+      <div class="rec-modal-head">
+        <h3 id="recModalTitle">Record Details</h3>
+        <button type="button" class="rec-modal-close" id="recModalClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="rec-modal-body" id="recModalBody"></div>
+      <div class="rec-modal-foot" id="recModalFoot"></div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+  $('#recModalClose').addEventListener('click', closeModal);
+  return backdrop;
+}
+
+function closeModal() {
+  const backdrop = $('#recModalBackdrop');
+  if (backdrop) backdrop.classList.remove('open');
+}
+
+function extractDetailsFromState(htmlState) {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = htmlState || '';
+  const paid = !!$('.paid-stamp.show', wrap);
+  const items = [];
+  $$('label', wrap).forEach((lbl) => {
+    const ctrl = $('input,textarea', lbl);
+    if (!ctrl || ctrl.type === 'checkbox') return;
+    const val = (ctrl.tagName === 'TEXTAREA' ? ctrl.textContent : ctrl.getAttribute('value') || ctrl.value || '').trim();
+    if (!val) return;
+    const name = labelText(lbl);
+    if (name && items.length < 10) items.push([name, val]);
+  });
+  const rowCount = $$('tbody tr', wrap).filter((tr) =>
+    $$('input,textarea', tr).some((c) => ((c.getAttribute('value') || c.value || c.textContent || '').trim() !== ''))
+  ).length;
+  return { paid, items, rowCount };
+}
+
+async function openDetailsModal(record) {
+  ensureModal();
+  const box = $('#recModalBox');
+  box.classList.remove('danger');
+  $('#recModalTitle').textContent = 'Saved Record Details';
+  $('#recModalBody').innerHTML = '<p>Loading record details...</p>';
+  $('#recModalFoot').innerHTML = '<button type="button" id="mClose">Close</button>';
+  $('#mClose').onclick = closeModal;
+  $('#recModalBackdrop').classList.add('open');
+
+  try {
+    const session = await requireSession();
+    const { data, error } = await db.from('form_saves')
+      .select('id, record_name, form_key, form_state, created_at, updated_at')
+      .eq('id', record.id)
+      .eq('user_id', session.user.id)
+      .eq('form_key', FORM_KEY)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      $('#recModalBody').innerHTML = '<p>Record not found.</p>';
+      return;
+    }
+
+    const details = extractDetailsFromState(data.form_state);
+    const createdStr = data.created_at ? new Date(data.created_at).toLocaleString() : '-';
+    const updatedStr = data.updated_at ? new Date(data.updated_at).toLocaleString() : '-';
+    const formTitle = document.title.replace(/\s+-\s+.*/, '');
+
+    const rowsHtml = [
+      ['Record Name', data.record_name || formTitle],
+      ['Form Type', formTitle],
+      ['Status', details.paid ? '<span class="rec-badge-paid">PAID</span>' : '<span class="rec-badge-unpaid">UNPAID</span>', true],
+      ['Filled Table Rows', String(details.rowCount)],
+      ['Date Created', createdStr],
+      ['Last Updated', updatedStr],
+      ...details.items,
+    ].map(([k, v, raw]) =>
+      `<tr><th>${escapeHtml(k)}</th><td>${raw ? v : escapeHtml(v)}</td></tr>`
+    ).join('');
+
+    $('#recModalBody').innerHTML = `<table class="rec-detail-grid">${rowsHtml}</table>`;
+
+    const foot = $('#recModalFoot');
+    foot.innerHTML = '';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'pri';
+    openBtn.textContent = 'Open in Form';
+    openBtn.onclick = async () => { closeModal(); await openSavedRecord(record); };
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'danger';
+    delBtn.textContent = 'Delete Record';
+    delBtn.onclick = () => confirmDeleteModal(data);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'Close';
+    closeBtn.onclick = closeModal;
+
+    foot.append(openBtn, delBtn, closeBtn);
+  } catch (err) {
+    $('#recModalBody').innerHTML = '<p>Unable to load details: ' + escapeHtml(errorText(err)) + '</p>';
+  }
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function confirmDeleteModal(record) {
+  ensureModal();
+  const box = $('#recModalBox');
+  box.classList.add('danger');
+  $('#recModalTitle').textContent = 'Confirm Delete Record';
+
+  const formTitle = document.title.replace(/\s+-\s+.*/, '');
+  const savedDate = record.created_at ? new Date(record.created_at).toLocaleString() : '-';
+
+  $('#recModalBody').innerHTML = `
+    <p>Are you sure you want to permanently delete this record? <b>This action cannot be undone.</b></p>
+    <table class="rec-detail-grid">
+      <tr><th>Record Name</th><td>${escapeHtml(record.record_name || formTitle)}</td></tr>
+      <tr><th>Form Type</th><td>${escapeHtml(formTitle)}</td></tr>
+      <tr><th>Date Saved</th><td>${escapeHtml(savedDate)}</td></tr>
+      <tr><th>Record ID</th><td>#${escapeHtml(record.id)}</td></tr>
+    </table>`;
+
+  const foot = $('#recModalFoot');
+  foot.innerHTML = '';
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.onclick = closeModal;
+
+  const confirmBtn = document.createElement('button');
+  confirmBtn.type = 'button';
+  confirmBtn.className = 'danger';
+  confirmBtn.textContent = 'Yes, Delete Record';
+  confirmBtn.onclick = async () => {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Deleting...';
+    const ok = await executeDeleteRecord(record);
+    if (ok) closeModal();
+    else {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Yes, Delete Record';
+    }
+  };
+
+  foot.append(cancelBtn, confirmBtn);
+  $('#recModalBackdrop').classList.add('open');
 }
 
 function addSavedRecordsList() {
@@ -541,7 +717,7 @@ function addSavedRecordsList() {
   const msg = document.createElement('p');
   msg.id = 'savedMsg';
   msg.className = 'rec-msg';
-  msg.textContent = 'Click a row (or Open) to fill the form with that record.';
+  msg.textContent = 'Click Open to load a record, Details to inspect it, or Delete with confirmation.';
   section.appendChild(msg);
 
   const search = document.createElement('input');
@@ -550,17 +726,16 @@ function addSavedRecordsList() {
   search.className = 'rec-search';
   search.placeholder = 'Search saved records...';
   search.addEventListener('input', (e) => {
-    e.stopPropagation(); // keep the form's auto-save from reacting to the search box
+    e.stopPropagation();
     renderSavedRecords();
   });
   section.appendChild(search);
 
   const table = document.createElement('table');
-  table.innerHTML = '<thead><tr><th>Name</th><th>Date Saved</th><th></th></tr></thead><tbody id="savedRecordsList"></tbody>';
+  table.innerHTML = '<thead><tr><th>Name</th><th>Date Saved</th><th>Actions</th></tr></thead><tbody id="savedRecordsList"></tbody>';
   section.appendChild(table);
   $('.sheet').insertAdjacentElement('afterend', section);
   renderSavedRecords([]);
-  addRecycleBin();
 }
 
 function renderSavedRecords(records) {
@@ -593,6 +768,7 @@ function renderSavedRecords(records) {
     row.insertCell().textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 
     const action = row.insertCell();
+
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.textContent = 'Open';
@@ -601,14 +777,26 @@ function renderSavedRecords(records) {
       openSavedRecord(record);
     });
     action.appendChild(openBtn);
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.textContent = 'Delete';
-    del.addEventListener('click', (e) => {
+
+    const detBtn = document.createElement('button');
+    detBtn.type = 'button';
+    detBtn.className = 'btn-det';
+    detBtn.textContent = 'Details';
+    detBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      deleteSavedRecord(record, del);
+      openDetailsModal(record);
     });
-    action.appendChild(del);
+    action.appendChild(detBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-del';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      confirmDeleteModal(record);
+    });
+    action.appendChild(delBtn);
 
     row.addEventListener('click', () => openSavedRecord(record));
   });
@@ -619,15 +807,15 @@ async function requireSession() {
   const { data: { session }, error } = await db.auth.getSession();
   if (error) throw error;
   if (!session) throw new Error('Please log in first.');
+  currentUserId = session.user.id;
   return session;
 }
 
-// Remember which saved record is open (so Update knows what to replace)
 function setCurrent(id) {
   currentRecordId = id || null;
   try {
-    if (currentRecordId) localStorage.setItem(REC_KEY, String(currentRecordId));
-    else localStorage.removeItem(REC_KEY);
+    if (currentRecordId) localStorage.setItem(recKey(), String(currentRecordId));
+    else localStorage.removeItem(recKey());
   } catch (e) {}
   refreshButtons();
   renderSavedRecords();
@@ -645,288 +833,166 @@ async function loadSavedRecords(userId) {
     .select('id, record_name, created_at')
     .eq('user_id', userId)
     .eq('form_key', FORM_KEY)
-    .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw error;
-  // The remembered record may have been deleted already
   if (currentRecordId && !data.some((r) => r.id === currentRecordId)) {
     currentRecordId = null;
-    try { localStorage.removeItem(REC_KEY); } catch (e) {}
+    try { localStorage.removeItem(recKey()); } catch (e) {}
     refreshButtons();
   }
   renderSavedRecords(data);
-  await loadTrash(userId);
   return data.length;
 }
 
 function setBusy(button, text) {
+  if (!button) return;
   if (!button.dataset.label) button.dataset.label = button.textContent;
   button.disabled = true;
   button.textContent = text;
 }
 
 function unsetBusy(button) {
+  if (!button) return;
   button.textContent = button.dataset.label || button.textContent;
   refreshButtons();
 }
 
-// Save as a NEW record (also works as "duplicate": open a record, edit, Save as New)
-async function saveToSupabase(button) {
-  setBusy(button, 'Saving...');
-  save();
-  learnSuggestions();
-  const formState = snapshot();
-  const name = recordName();
-  formStatus('Saving to Supabase...');
+// Save as NEW record
+async function saveToSupabase(button, silent = false) {
+  return queueCloudTask(async () => {
+    if (button) setBusy(button, 'Saving...');
+    save();
+    learnSuggestions();
+    const formState = snapshot();
+    const name = recordName();
+    if (!silent) formStatus('Saving to Supabase...');
 
-  try {
-    const session = await requireSession();
-    const { data, error } = await db.from('form_saves').insert({
-      user_id: session.user.id,
-      form_key: FORM_KEY,
-      record_name: name,
-      form_state: formState,
-    }).select('id').single();
-    if (error) throw error;
-
-    cloudState = formState;
-    currentRecordId = data.id;
-    try { localStorage.setItem(REC_KEY, String(data.id)); } catch (e) {}
-    formStatus('Saved new record "' + name + '" to Supabase.');
     try {
-      await loadSavedRecords(session.user.id);
+      const session = await requireSession();
+      const { data, error } = await db.from('form_saves').insert({
+        user_id: session.user.id,
+        form_key: FORM_KEY,
+        record_name: name,
+        form_state: formState,
+      }).select('id').single();
+      if (error) throw error;
+
+      cloudState = formState;
+      currentRecordId = data.id;
+      try { localStorage.setItem(recKey(), String(data.id)); } catch (e) {}
+      formStatus((silent ? 'Auto-saved new record "' : 'Saved new record "') + name + '" to Supabase.');
+      try {
+        await loadSavedRecords(session.user.id);
+      } catch (error) {
+        formStatus('Saved to Supabase, but the list could not refresh: ' + errorText(error));
+      }
+      return true;
     } catch (error) {
-      formStatus('Saved to Supabase, but the list could not refresh: ' + errorText(error));
+      formStatus('Supabase save failed: ' + errorText(error));
+      return false;
+    } finally {
+      if (button) unsetBusy(button);
     }
-  } catch (error) {
-    formStatus('Supabase save failed: ' + errorText(error));
-  } finally {
-    unsetBusy(button);
-  }
+  });
 }
 
-// Replace the record that is currently open
-async function updateSupabaseRecord(button) {
-  if (!currentRecordId) {
-    formStatus('Open a saved record first, or use Save as New.');
-    return;
-  }
-  const record = allRecords.find((r) => r.id === currentRecordId);
-  const label = record ? record.record_name : 'this record';
-  if (!confirm('Replace the saved record "' + label + '" with the current form data?')) return;
-
-  setBusy(button, 'Updating...');
-  save();
-  learnSuggestions();
-  const formState = snapshot();
-  const name = recordName();
-  formStatus('Updating record...');
-
-  try {
-    const session = await requireSession();
-    const { data, error } = await db.from('form_saves')
-      .update({ record_name: name, form_state: formState })
-      .eq('id', currentRecordId)
-      .eq('user_id', session.user.id)
-      .eq('form_key', FORM_KEY)
-      .is('deleted_at', null)
-      .select('id');
-    if (error) throw error;
-    if (!data || !data.length) {
-      setCurrent(null);
-      throw new Error('That record no longer exists. Use Save as New.');
+// Replace open record
+async function updateSupabaseRecord(button, silent = false) {
+  return queueCloudTask(async () => {
+    if (!currentRecordId) {
+      if (!silent) formStatus('Open a saved record first, or use Save as New.');
+      return false;
     }
+    const record = allRecords.find((r) => r.id === currentRecordId);
+    const label = record ? record.record_name : 'this record';
+    if (!silent && !confirm('Replace the saved record "' + label + '" with the current form data?')) return false;
 
-    cloudState = formState;
-    formStatus('Updated "' + name + '".');
+    if (button) setBusy(button, 'Updating...');
+    save();
+    learnSuggestions();
+    const formState = snapshot();
+    const name = recordName();
+    if (!silent) formStatus('Updating record...');
+
     try {
-      await loadSavedRecords(session.user.id);
+      const session = await requireSession();
+      const { data, error } = await db.from('form_saves')
+        .update({ record_name: name, form_state: formState })
+        .eq('id', currentRecordId)
+        .eq('user_id', session.user.id)
+        .eq('form_key', FORM_KEY)
+        .select('id');
+      if (error) throw error;
+      if (!data || !data.length) {
+        setCurrent(null);
+        throw new Error('That record no longer exists. Use Save as New.');
+      }
+
+      cloudState = formState;
+      formStatus((silent ? 'Auto-updated "' : 'Updated "') + name + '".');
+      try {
+        await loadSavedRecords(session.user.id);
+      } catch (error) {
+        formStatus('Updated, but the list could not refresh: ' + errorText(error));
+      }
+      return true;
     } catch (error) {
-      formStatus('Updated, but the list could not refresh: ' + errorText(error));
+      formStatus('Update failed: ' + errorText(error));
+      return false;
+    } finally {
+      if (button) unsetBusy(button);
     }
-  } catch (error) {
-    formStatus('Update failed: ' + errorText(error));
-  } finally {
-    unsetBusy(button);
-  }
+  });
 }
 
-// Soft delete: move the record to the Recycle Bin
-async function deleteSavedRecord(record, button) {
-  if (!confirm('Move "' + (record.record_name || 'this record') + '" to the Recycle Bin?')) return;
-  button.disabled = true;
+// Silent Cloud + Local Auto-Save (on typing pause, form switch, or exit)
+async function autoSaveNow() {
+  if (!$('.sheet')) return;
+  save();
+  if (!loggedIn || !formHasValues() || !isDirty()) return;
+  if (currentRecordId) {
+    await updateSupabaseRecord(null, true);
+  } else {
+    await saveToSupabase(null, true);
+  }
+}
+window.autoSaveNow = autoSaveNow;
+
+function scheduleCloudAutoSave() {
+  clearTimeout(autoSaveTimer);
+  if (!loggedIn || !$('.sheet')) return;
+  autoSaveTimer = setTimeout(() => {
+    if (formHasValues() && isDirty()) autoSaveNow();
+  }, 2000);
+}
+
+async function executeDeleteRecord(record) {
   try {
     const session = await requireSession();
     const { error } = await db.from('form_saves')
-      .update({ deleted_at: new Date().toISOString() })
+      .delete()
       .eq('id', record.id)
       .eq('user_id', session.user.id)
       .eq('form_key', FORM_KEY);
     if (error) throw error;
     if (record.id === currentRecordId) setCurrent(null);
     await loadSavedRecords(session.user.id);
-    formStatus('Moved "' + record.record_name + '" to the Recycle Bin.');
+    formStatus('Deleted "' + record.record_name + '".');
+    return true;
   } catch (error) {
     formStatus('Unable to delete: ' + errorText(error));
-    button.disabled = false;
+    return false;
   }
 }
-
-
-// ===== Recycle Bin =====
-async function loadTrash(userId) {
-  try {
-    // Permanently remove items older than TRASH_DAYS
-    const cutoff = new Date(Date.now() - TRASH_DAYS * 86400000).toISOString();
-    await db.from('form_saves').delete()
-      .eq('user_id', userId).eq('form_key', FORM_KEY).lt('deleted_at', cutoff);
-
-    const { data, error } = await db.from('form_saves')
-      .select('id, record_name, deleted_at')
-      .eq('user_id', userId)
-      .eq('form_key', FORM_KEY)
-      .not('deleted_at', 'is', null)
-      .order('deleted_at', { ascending: false });
-    if (error) throw error;
-    trashRecords = data;
-  } catch (e) {
-    trashRecords = [];
-  }
-  renderTrash();
-}
-
-function addRecycleBin() {
-  const records = $('#savedRecords');
-  if (!records) return;
-
-  // Button beside the "Saved Records" heading
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.id = 'trashToggle';
-  btn.style.cssText = 'float:right;';
-  btn.addEventListener('click', () => {
-    const panel = $('#recycleBin');
-    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-  });
-  records.insertBefore(btn, records.firstChild);
-
-  // Recycle Bin panel
-  const panel = document.createElement('section');
-  panel.id = 'recycleBin';
-  panel.className = 'saved-records no-print';
-  panel.style.display = 'none';
-  panel.innerHTML =
-    '<h2>Recycle Bin</h2>' +
-    '<p class="rec-msg">Deleted records stay here for ' + TRASH_DAYS + ' days, then are removed permanently.</p>' +
-    '<button type="button" id="emptyTrashBtn" style="margin-bottom:8px;">Empty Recycle Bin</button>' +
-    '<table><thead><tr><th>Name</th><th>Date Deleted</th><th></th></tr></thead>' +
-    '<tbody id="trashList"></tbody></table>';
-  records.insertAdjacentElement('afterend', panel);
-  $('#emptyTrashBtn').addEventListener('click', (e) => emptyTrash(e.target));
-  renderTrash();
-}
-
-function renderTrash() {
-  const toggle = $('#trashToggle');
-  if (toggle) toggle.textContent = 'Recycle Bin (' + trashRecords.length + ')';
-  const empty = $('#emptyTrashBtn');
-  if (empty) empty.disabled = !trashRecords.length;
-  const list = $('#trashList');
-  if (!list) return;
-  list.replaceChildren();
-
-  if (!trashRecords.length) {
-    const cell = list.insertRow().insertCell();
-    cell.colSpan = 3;
-    cell.textContent = 'Recycle Bin is empty.';
-    return;
-  }
-
-  trashRecords.forEach((record) => {
-    const row = list.insertRow();
-    row.insertCell().textContent = record.record_name || document.title;
-    const d = new Date(record.deleted_at);
-    row.insertCell().textContent = Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
-
-    const action = row.insertCell();
-    const restoreBtn = document.createElement('button');
-    restoreBtn.type = 'button';
-    restoreBtn.textContent = 'Restore';
-    restoreBtn.addEventListener('click', () => restoreRecord(record, restoreBtn));
-    action.appendChild(restoreBtn);
-
-    const purgeBtn = document.createElement('button');
-    purgeBtn.type = 'button';
-    purgeBtn.textContent = 'Delete Permanently';
-    purgeBtn.addEventListener('click', () => purgeRecord(record, purgeBtn));
-    action.appendChild(purgeBtn);
-  });
-}
-
-async function restoreRecord(record, button) {
-  button.disabled = true;
-  try {
-    const session = await requireSession();
-    const { error } = await db.from('form_saves')
-      .update({ deleted_at: null })
-      .eq('id', record.id)
-      .eq('user_id', session.user.id)
-      .eq('form_key', FORM_KEY);
-    if (error) throw error;
-    await loadSavedRecords(session.user.id);
-    formStatus('Restored "' + record.record_name + '".');
-  } catch (error) {
-    formStatus('Unable to restore: ' + errorText(error));
-    button.disabled = false;
-  }
-}
-
-async function purgeRecord(record, button) {
-  if (!confirm('Permanently delete "' + (record.record_name || 'this record') + '"? This cannot be undone.')) return;
-  button.disabled = true;
-  try {
-    const session = await requireSession();
-    const { error } = await db.from('form_saves')
-      .delete()
-      .eq('id', record.id)
-      .eq('user_id', session.user.id)
-      .eq('form_key', FORM_KEY)
-      .not('deleted_at', 'is', null);
-    if (error) throw error;
-    await loadTrash(session.user.id);
-    formStatus('Permanently deleted "' + record.record_name + '".');
-  } catch (error) {
-    formStatus('Unable to delete permanently: ' + errorText(error));
-    button.disabled = false;
-  }
-}
-
-async function emptyTrash(button) {
-  if (!trashRecords.length) return;
-  if (!confirm('Permanently delete all ' + trashRecords.length + ' item(s) in the Recycle Bin? This cannot be undone.')) return;
-  button.disabled = true;
-  try {
-    const session = await requireSession();
-    const { error } = await db.from('form_saves')
-      .delete()
-      .eq('user_id', session.user.id)
-      .eq('form_key', FORM_KEY)
-      .not('deleted_at', 'is', null);
-    if (error) throw error;
-    await loadTrash(session.user.id);
-    formStatus('Recycle Bin emptied.');
-  } catch (error) {
-    formStatus('Unable to empty Recycle Bin: ' + errorText(error));
-    button.disabled = false;
-  }
-}
-
 
 async function openSavedRecord(record) {
   if (opening) return;
   opening = true;
   try {
+    if (loggedIn && formHasValues() && isDirty()) {
+      await autoSaveNow();
+    }
     const session = await requireSession();
 
     const { data, error } = await db.from('form_saves')
@@ -941,8 +1007,6 @@ async function openSavedRecord(record) {
       return;
     }
 
-    if (isDirty() && !confirm('You have unsaved changes. Open "' + record.record_name + '" and replace the current form data?')) return;
-
     if (!restore(data.form_state)) {
       formStatus('This saved record does not match the current form version.');
       return;
@@ -951,8 +1015,8 @@ async function openSavedRecord(record) {
     cloudState = snapshot();
     learnSuggestions();
     setCurrent(record.id);
-    formStatus('Opened "' + record.record_name + '". Edit, then Update Record, or Save as New to make a copy.'
-      + (lastRestoreLoose ? ' (This record was saved with an older form layout, so a few fields may be blank.)' : ''));
+    formStatus('Opened "' + record.record_name + '". Changes auto-save as you edit.'
+      + (lastRestoreLoose ? ' (Older layout: a few fields may be blank.)' : ''));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
     formStatus('Unable to open saved record: ' + errorText(error));
@@ -975,22 +1039,175 @@ async function loadFromSupabase() {
       formStatus('Log in to save this form to Supabase.');
       return;
     }
+    currentUserId = session.user.id;
+    currentRecordId = Number(localStorage.getItem(recKey())) || null;
+
+    // Load user-specific draft if present
+    const userDraft = localStorage.getItem(draftKey());
+    if (userDraft && !formHasValues()) {
+      restore(userDraft);
+      refreshForm();
+      cloudState = snapshot();
+    }
+    $$('[data-shared]').forEach((e) => {
+      if (!e.value) e.value = localStorage.getItem(sharedKey(e.dataset.shared)) || '';
+    });
+
     loggedIn = true;
     refreshButtons();
 
     const count = await loadSavedRecords(session.user.id);
     formStatus(count
-      ? count + ' saved record(s). Click a row to open it.'
-      : 'No saved records yet. Fill in the form and select Save as New.');
+      ? count + ' saved record(s). Click Open, Details, or New Form.'
+      : 'No saved records yet. Fill in the form — auto-save is active.');
   } catch (error) {
     formStatus('Unable to load from Supabase: ' + errorText(error));
   }
 }
 
-function addSupabaseSaveButton() {
+// ===== Create New Form =====
+async function createNewForm() {
+  const sheet = $('.sheet');
+  if (!sheet) return;
+  if (formHasValues() && loggedIn && isDirty()) {
+    formStatus('Saving current form before creating a new one...');
+    await autoSaveNow();
+  }
+
+  clearTimeout(autoSaveTimer);
+  setCurrent(null);
+  try {
+    localStorage.removeItem(draftKey());
+    localStorage.removeItem(recKey());
+  } catch (e) {}
+
+  // Keep only 1 row per table and clear all non-shared fields
+  $$('table[data-rows]', sheet).forEach((t) => {
+    const b = $('tbody', t);
+    while (b.rows.length > 1) b.deleteRow(-1);
+  });
+
+  $$('input,textarea', sheet).forEach((e) => {
+    if (e.dataset && e.dataset.shared) return;
+    if (e.type === 'checkbox') e.checked = false;
+    else { e.value = ''; e.removeAttribute('value'); }
+  });
+
+  expand();
+  setPaid(false);
+  recalc();
+  cloudState = snapshot();
+  save();
+  formStatus('New blank form ready. Previous work was saved.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ===== Save to PDF =====
+let pdfLibPromise = null;
+function loadHtml2Pdf() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  if (pdfLibPromise) return pdfLibPromise;
+  pdfLibPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js';
+    s.onload = () => (window.html2pdf ? resolve(window.html2pdf) : reject(new Error('PDF library failed to initialize.')));
+    s.onerror = () => reject(new Error('Unable to load PDF generator.'));
+    document.head.appendChild(s);
+  });
+  return pdfLibPromise;
+}
+
+function buildPrintableClone(sheet) {
+  const clone = sheet.cloneNode(true);
+  clone.style.margin = '0 auto';
+  clone.style.boxShadow = 'none';
+  $$('.no-print', clone).forEach((el) => el.remove());
+
+  const origControls = $$('input,textarea', sheet);
+  const cloneControls = $$('input,textarea', clone);
+  cloneControls.forEach((ctrl, i) => {
+    const orig = origControls[i];
+    if (!orig) return;
+    const span = document.createElement('span');
+    if (orig.type === 'checkbox') {
+      span.textContent = orig.checked ? '☑' : '☐';
+      span.style.fontSize = '14px';
+    } else {
+      span.textContent = orig.value;
+      span.style.whiteSpace = orig.tagName === 'TEXTAREA' ? 'pre-wrap' : 'nowrap';
+      span.style.display = 'inline-block';
+      span.style.minHeight = '14px';
+      span.style.width = '100%';
+      const cs = getComputedStyle(orig);
+      span.style.textAlign = cs.textAlign || 'left';
+      span.style.fontWeight = cs.fontWeight;
+      span.style.fontSize = cs.fontSize;
+    }
+    ctrl.replaceWith(span);
+  });
+  return clone;
+}
+
+async function saveToPdf() {
+  const sheet = $('.sheet');
+  if (!sheet) return;
+  const btn = $('#pdfBtn');
+  if (btn) setBusy(btn, 'Saving PDF...');
+  save();
+
+  const safeName = (recordName() || 'Accounting_Form')
+    .replace(/[<>:"/\\|?*]+/g, '_')
+    .replace(/\s+/g, '_')
+    .slice(0, 80);
+
+  try {
+    const html2pdf = await loadHtml2Pdf();
+    const clone = buildPrintableClone(sheet);
+    const holder = document.createElement('div');
+    holder.style.position = 'fixed';
+    holder.style.left = '-99999px';
+    holder.style.top = '0';
+    holder.style.width = sheet.offsetWidth + 'px';
+    holder.style.background = '#fff';
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+
+    await html2pdf().set({
+      margin: [8, 8, 8, 8],
+      filename: safeName + '.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: sheet.offsetWidth > 900 ? 'landscape' : 'portrait' }
+    }).from(clone).save();
+
+    holder.remove();
+    formStatus('Saved PDF file: ' + safeName + '.pdf');
+  } catch (err) {
+    formStatus('Opening browser Save as PDF dialog...');
+    const oldTitle = document.title;
+    document.title = safeName;
+    printForm();
+    setTimeout(() => { document.title = oldTitle; }, 1000);
+  } finally {
+    if (btn) {
+      btn.textContent = btn.dataset.label || 'Save to PDF';
+      btn.disabled = false;
+    }
+  }
+}
+
+function addToolbarButtons() {
   const toolbar = $('.toolbar');
   const status = $('#status');
   if (!toolbar || !status) return;
+
+  const newBtn = document.createElement('button');
+  newBtn.type = 'button';
+  newBtn.id = 'newFormBtn';
+  newBtn.className = 'new-btn';
+  newBtn.textContent = 'New Form';
+  newBtn.title = 'Save current form and start a brand-new blank form';
+  newBtn.addEventListener('click', createNewForm);
 
   const saveBtn = document.createElement('button');
   saveBtn.type = 'button';
@@ -999,7 +1216,7 @@ function addSupabaseSaveButton() {
   saveBtn.textContent = 'Save as New';
   saveBtn.title = 'Save this form as a new record';
   saveBtn.disabled = true;
-  saveBtn.addEventListener('click', () => saveToSupabase(saveBtn));
+  saveBtn.addEventListener('click', () => saveToSupabase(saveBtn, false));
 
   const updateBtn = document.createElement('button');
   updateBtn.type = 'button';
@@ -1007,12 +1224,21 @@ function addSupabaseSaveButton() {
   updateBtn.textContent = 'Update Record';
   updateBtn.title = 'Replace the saved record you opened';
   updateBtn.disabled = true;
-  updateBtn.addEventListener('click', () => updateSupabaseRecord(updateBtn));
+  updateBtn.addEventListener('click', () => updateSupabaseRecord(updateBtn, false));
 
-  status.insertAdjacentElement('afterend', saveBtn);
+  const pdfBtn = document.createElement('button');
+  pdfBtn.type = 'button';
+  pdfBtn.id = 'pdfBtn';
+  pdfBtn.className = 'pdf-btn';
+  pdfBtn.textContent = 'Save to PDF';
+  pdfBtn.title = 'Download this form directly as a PDF file';
+  pdfBtn.addEventListener('click', saveToPdf);
+
+  status.insertAdjacentElement('afterend', newBtn);
+  newBtn.insertAdjacentElement('afterend', saveBtn);
   saveBtn.insertAdjacentElement('afterend', updateBtn);
+  updateBtn.insertAdjacentElement('afterend', pdfBtn);
 }
-
 
 // ===== Paid stamp =====
 function ensureStamp() {
@@ -1047,12 +1273,12 @@ function addPaidButton() {
   if (!toolbar || !$('.sheet')) return;
   ensureStamp();
 
-  let btn = $('#paidBtn');            // use your existing Paid button if the form already has one
+  let btn = $('#paidBtn');
   if (!btn) {
     btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'paidBtn';
-    const anchor = $('#cloudUpdateBtn');
+    const anchor = $('#pdfBtn') || $('#cloudUpdateBtn');
     if (anchor) anchor.insertAdjacentElement('afterend', btn);
     else toolbar.appendChild(btn);
   }
@@ -1060,15 +1286,13 @@ function addPaidButton() {
   btn.title = 'Mark this form as paid (violet PAID stamp)';
   btn.addEventListener('click', () => {
     setPaid(!isPaid());
-    save();                           // auto-save + makes "Update Record" detect the change
+    save();
+    scheduleCloudAutoSave();
   });
   setPaid(isPaid());
 }
 
-
 // ===== Row and form buttons =====
-
-// Add a blank row (copy of the last row)
 function addRow(id) {
   const b = $('#' + id + ' tbody');
   const c = b.rows[b.rows.length - 1].cloneNode(true);
@@ -1079,29 +1303,28 @@ function addRow(id) {
   b.appendChild(c);
   recalc();
   save();
+  scheduleCloudAutoSave();
 }
 
-// Remove the last row (at least one row stays)
 function removeRow(id) {
   const b = $('#' + id + ' tbody');
   if (b.rows.length > 1) {
     b.deleteRow(-1);
     recalc();
     save();
+    scheduleCloudAutoSave();
   }
 }
 
-// Clear the current form
 function clearForm() {
   if (confirm('Clear this form in this browser? Supabase saved records will remain available in the list below.')) {
     skipUnloadWarning = true;
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(REC_KEY);
+    localStorage.removeItem(draftKey());
+    localStorage.removeItem(recKey());
     location.reload();
   }
 }
 
-// Delete all saved data of all forms (used by the menu page)
 function resetAll() {
   if (confirm('Delete ALL form data saved in this browser? Supabase data will not be deleted.')) {
     skipUnloadWarning = true;
@@ -1112,28 +1335,14 @@ function resetAll() {
   }
 }
 
-// Print / Save as PDF
+// Direct Print (works inside iframe without popup blockers)
 function printForm() {
   document.activeElement && document.activeElement.blur();
   save();
-  if (window.self === window.top) {
-    window.print();
-    return;
-  }
-
-  const printWindow = window.open(location.href, '_blank');
-  if (!printWindow) {
-    window.alert('Allow pop-ups for this site to print the form.');
-    return;
-  }
-  printWindow.addEventListener('load', () => {
-    printWindow.addEventListener('afterprint', () => printWindow.close(), { once: true });
-    printWindow.focus();
-    printWindow.print();
-  }, { once: true });
+  window.focus();
+  window.print();
 }
 
-// Create the starting number of rows (data-rows) when a form is opened for the first time
 function expand() {
   $$('table[data-rows]').forEach((t) => {
     const b = $('tbody', t);
@@ -1156,26 +1365,26 @@ function formatMoneyFields(root = document) {
 }
 
 // ===== Start-up =====
-// Restore saved data, fill the shared fields, then compute
 document.addEventListener('DOMContentLoaded', () => {
   renderLucideIcons();
   let restored = false;
   if ($('.sheet')) {
-    const d = localStorage.getItem(KEY);
+    const d = localStorage.getItem(draftKey());
     if (d) {
       restored = restore(d);
       if (!restored) expand();
+    } else {
+      expand();
     }
-    else expand();
     formatMoneyFields($('.sheet'));
     tagSharedFields();
     setupSuggestions();
-    addSupabaseSaveButton();
+    addToolbarButtons();
     addPaidButton();
     addSavedRecordsList();
   }
   $$('[data-shared]').forEach((e) => {
-    if (!e.value) e.value = localStorage.getItem('shared:' + e.dataset.shared) || '';
+    if (!e.value) e.value = localStorage.getItem(sharedKey(e.dataset.shared)) || '';
   });
   recalc();
   if (restored) {
@@ -1186,32 +1395,42 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if ($('.sheet')) {
     learnSuggestions();
-    cloudState = snapshot();   // baseline for the unsaved-changes warning
+    cloudState = snapshot();
     loadFromSupabase();
   }
 });
 
-// On every keystroke: save shared fields, recompute and auto-save
+// Auto-save on every keystroke + schedule cloud auto-save
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.dataset && t.dataset.shared) localStorage.setItem('shared:' + t.dataset.shared, t.value);
+  if (t.id === 'savedSearch') return;
+  if (t.dataset && t.dataset.shared) localStorage.setItem(sharedKey(t.dataset.shared), t.value);
   recalc();
   save();
+  scheduleCloudAutoSave();
 });
 
-// Also save when a checkbox or date changes
-document.addEventListener('change', () => save());
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'savedSearch') return;
+  save();
+  scheduleCloudAutoSave();
+});
 
-// Warn before leaving the page with changes that are not saved to Supabase
+// Auto-save when switching tabs, minimizing, or exiting
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && $('.sheet')) autoSaveNow();
+});
+window.addEventListener('pagehide', () => {
+  if ($('.sheet')) autoSaveNow();
+});
 window.addEventListener('beforeunload', (e) => {
+  if ($('.sheet')) save();
   if (skipUnloadWarning || !$('.sheet')) return;
-  if (isDirty()) {
-    e.preventDefault();
-    e.returnValue = '';
+  if (loggedIn && formHasValues() && isDirty()) {
+    autoSaveNow();
   }
 });
 
-// When a form is opened inside the main menu (iframe), hide its back link.
 if (window.self !== window.top) {
   document.addEventListener('DOMContentLoaded', () => {
     const back = $('.toolbar a[href*="index.html"]');
@@ -1231,17 +1450,16 @@ document.addEventListener('focusin', (e) => {
   input.value = input.value.replace(/,/g, '');
 });
 
-// Format money fields when the user leaves the cell.
 document.addEventListener('focusout', (e) => {
   const input = e.target;
   if (input.classList && input.classList.contains('money') && !input.readOnly) {
     input.value = formatMoney(input.value);
     recalc();
     save();
+    scheduleCloudAutoSave();
   }
 });
 
-// Remember Payee / Supplier / Office / Item values for the suggestion lists
 document.addEventListener('focusout', (e) => {
   const t = e.target;
   const list = t.getAttribute && t.getAttribute('list');
