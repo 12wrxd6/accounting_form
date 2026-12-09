@@ -598,6 +598,7 @@ async function openDetailsModal(record) {
       .eq('id', record.id)
       .eq('user_id', session.user.id)
       .eq('form_key', FORM_KEY)
+      .is('deleted_at', null) // CHANGED
       .maybeSingle();
     if (error) throw error;
     if (!data) {
@@ -668,7 +669,7 @@ function confirmDeleteModal(record) {
   const savedDate = record.created_at ? new Date(record.created_at).toLocaleString() : '-';
 
   $('#recModalBody').innerHTML = `
-    <p>Are you sure you want to permanently delete this record? <b>This action cannot be undone.</b></p>
+    <p>Are you sure you want to delete this record? It will be moved to the Recycle Bin.</p>
     <table class="rec-detail-grid">
       <tr><th>Record Name</th><td>${escapeHtml(record.record_name || formTitle)}</td></tr>
       <tr><th>Form Type</th><td>${escapeHtml(formTitle)}</td></tr>
@@ -833,6 +834,7 @@ async function loadSavedRecords(userId) {
     .select('id, record_name, created_at')
     .eq('user_id', userId)
     .eq('form_key', FORM_KEY)
+    .is('deleted_at', null) // CHANGED
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
   if (error) throw error;
@@ -922,6 +924,7 @@ async function updateSupabaseRecord(button, silent = false) {
         .eq('id', currentRecordId)
         .eq('user_id', session.user.id)
         .eq('form_key', FORM_KEY)
+        .is('deleted_at', null) // CHANGED
         .select('id');
       if (error) throw error;
       if (!data || !data.length) {
@@ -971,14 +974,14 @@ async function executeDeleteRecord(record) {
   try {
     const session = await requireSession();
     const { error } = await db.from('form_saves')
-      .delete()
+      .update({ deleted_at: new Date().toISOString() }) // CHANGED: soft delete
       .eq('id', record.id)
       .eq('user_id', session.user.id)
       .eq('form_key', FORM_KEY);
     if (error) throw error;
     if (record.id === currentRecordId) setCurrent(null);
     await loadSavedRecords(session.user.id);
-    formStatus('Deleted "' + record.record_name + '".');
+    formStatus('Moved "' + record.record_name + '" to Recycle Bin.');
     return true;
   } catch (error) {
     formStatus('Unable to delete: ' + errorText(error));
@@ -1000,6 +1003,7 @@ async function openSavedRecord(record) {
       .eq('id', record.id)
       .eq('user_id', session.user.id)
       .eq('form_key', FORM_KEY)
+      .is('deleted_at', null) // CHANGED
       .maybeSingle();
     if (error) throw error;
     if (!data) {
